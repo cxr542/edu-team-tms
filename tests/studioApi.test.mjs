@@ -40,7 +40,6 @@ describe('studioApi session', () => {
     const s = createStudioSession({ fetchImpl: f, now: () => T0 });
     await getLectureJob(s, 'a');
     await getLectureJob(s, 'a');
-    // note: second handler consumed by first engine call, third by second
     const tokenCalls = f.calls.filter((c) => c.url.includes('action=studio-token'));
     const engine = f.calls.filter((c) => c.url.startsWith(BASE));
     expect(tokenCalls).toHaveLength(1);
@@ -115,6 +114,57 @@ describe('studioApi session', () => {
     expect(studioErrorMessage(bare)).toBe('요청을 처리하지 못했어요. (413)');
   });
 
+  it('maps slide/video/upload 404 to rejected not_found, but render 404 to job_missing', async () => {
+    const mk = () =>
+      createStudioSession({
+        fetchImpl: makeFetch([tokenRes('t'), json(404, {}), json(404, {}), json(404, {}), json(404, {})]),
+        now: () => T0,
+      });
+    const s = mk();
+    const a = await fetchSlideImage(s, 'j', 1).catch((e) => e);
+    const b = await downloadLectureVideo(s, 'j').catch((e) => e);
+    const c = await createLectureJob(s, new File(['x'], 'a.pptx')).catch((e) => e);
+    const d = await startRender(s, 'j', ['a']).catch((e) => e);
+    for (const e of [a, b, c]) {
+      expect(e).toMatchObject({ code: 'rejected', detail: 'not_found' });
+      expect(studioErrorMessage(e)).toBe('아직 준비되지 않았거나 찾을 수 없어요. 잠시 뒤 다시 시도해 주세요.');
+    }
+    expect(d).toMatchObject({ code: 'job_missing' });
+  });
+
+  it('shares one token request across parallel calls', async () => {
+    let tokenCalls = 0;
+    const f = async (url) => {
+      if (String(url).includes('studio-token')) {
+        tokenCalls += 1;
+        await Promise.resolve();
+        return tokenRes('tk', T0 + 3_600_000);
+      }
+      return new Response(new Blob(['p']), { status: 200 });
+    };
+    const s = createStudioSession({ fetchImpl: f, now: () => T0 });
+    await Promise.all([1, 2, 3].map((n) => fetchSlideImage(s, 'j', n)));
+    expect(tokenCalls).toBe(1);
+  });
+
+  it('accepts epoch-ms number expiresAt', async () => {
+    const f = makeFetch([
+      json(200, { token: 't1', expiresAt: T0 + 3_600_000, apiBase: BASE }),
+      json(200, {}),
+      json(200, {}),
+    ]);
+    const s = createStudioSession({ fetchImpl: f, now: () => T0 });
+    await getLectureJob(s, 'a');
+    await getLectureJob(s, 'a');
+    expect(f.calls.filter((c) => c.url.includes('studio-token'))).toHaveLength(1);
+  });
+
+  it('wraps body read failures as connection', async () => {
+    const bad = new Response('not json', { status: 200 });
+    const s = createStudioSession({ fetchImpl: makeFetch([tokenRes('t'), bad]), now: () => T0 });
+    await expect(getLectureJob(s, 'a')).rejects.toMatchObject({ code: 'connection' });
+  });
+
   it('maps fetch TypeError to connection', async () => {
     const f = async () => {
       throw new TypeError('Failed to fetch');
@@ -185,6 +235,46 @@ describe('pollLectureJob', () => {
     expect(job.status).toBe('scripts_ready');
     expect(seen).toEqual(['queued', 'preparing', 'scripts_ready']);
     expect(sleeps).toBe(2);
+  });
+
+  it('throws cancelled when aborted', async () => {
+    const ac = new AbortController();
+    const s = sessionWith([{ status: 'queued' }, { status: 'queued' }]);
+    const p = pollLectureJob(s, 'j', {
+      until: () => false,
+      signal: ac.signal,
+      sleep: async () => ac.abort(),
+    });
+    await expect(p).rejects.toMatchObject({ code: 'cancelled' });
+  });
+
+  it('throws on done when until does not match, and on missing until', async () => {
+    const s = sessionWith([{ status: 'done' }]);
+    await expect(
+      pollLectureJob(s, 'j', { until: (j) => j.status === 'scripts_ready', sleep: async () => {} }),
+    ).rejects.toMatchObject({ code: 'rejected', detail: 'unexpected_status:done' });
+    await expect(pollLectureJob(sessionWith([]), 'j', {})).rejects.toMatchObject({
+      code: 'rejected',
+      detail: 'missing_until',
+    });
+  });
+
+  it('tolerates 3 consecutive connection errors but not 4', async () => {
+    const mkSession = (seq) => ({
+      request: async () => {
+        const x = seq.shift();
+        if (x === 'err') throw new StudioError('connection');
+        return json(200, x);
+      },
+    });
+    const ok = await pollLectureJob(mkSession(['err', 'err', 'err', { status: 'done' }]), 'j', {
+      until: (j) => j.status === 'done',
+      sleep: async () => {},
+    });
+    expect(ok.status).toBe('done');
+    await expect(
+      pollLectureJob(mkSession(['err', 'err', 'err', 'err']), 'j', { until: () => true, sleep: async () => {} }),
+    ).rejects.toMatchObject({ code: 'connection' });
   });
 
   it('stops polling on failed with job_failed and error code', async () => {
