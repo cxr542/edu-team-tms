@@ -1,0 +1,16 @@
+# 버리는 실험: MeloTTS(한국어) + ffmpeg, GPU용
+FROM python:3.10-slim
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends git build-essential ffmpeg mecab libmecab-dev \
+ && rm -rf /var/lib/apt/lists/*
+
+# PyPI의 리눅스용 torch 2.4.1은 CUDA 12.1 빌드다. 먼저 깔아 버전을 고정한다
+RUN pip install --no-cache-dir --upgrade pip \
+ && pip install --no-cache-dir torch==2.4.1 torchaudio==2.4.1
+
+RUN pip install --no-cache-dir git+https://github.com/myshell-ai/MeloTTS.git \
+ && python -m unidic download
+
+# 한국어 모델을 이미지에 미리 받아 둔다 (실행 때 다운로드 대기 없애기)
+RUN python -c "from melo.api import TTS; TTS(language='KR', device='cpu')"
