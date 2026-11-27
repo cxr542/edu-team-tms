@@ -1,8 +1,11 @@
 /**
  * PPT Academizer health proxy — large uploads must hit the upstream API directly (CORS).
  * GET /api/academizer?action=health
+ * GET /api/academizer?action=studio-token (admin session)
  */
 import { resolveAcademizerUpstream } from '../server/api-utils/academizerUpstream.js';
+import { hasValidAdminSession } from '../server/api-utils/adminSession.js';
+import { STUDIO_TOKEN_TTL_MS, createStudioToken } from '../server/api-utils/studioToken.js';
 import { isAllowedPublishOrigin } from '../server/api-utils/publishOrigin.js';
 
 function canUse(req) {
@@ -31,6 +34,27 @@ export default async function handler(req, res, options = {}) {
   }
 
   const env = options.env || process.env;
+  const reqUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  if ((reqUrl.searchParams.get('action') || '').trim().toLowerCase() === 'studio-token') {
+    if (!hasValidAdminSession(req)) {
+      return json(res, 401, { error: 'Unauthorized' });
+    }
+    const secret = String(env.STUDIO_TOKEN_SECRET || '').trim();
+    const studioUpstream = resolveAcademizerUpstream(env);
+    if (!secret || !studioUpstream.configured) {
+      return json(res, 503, {
+        error: 'unconfigured',
+        message: '강의영상 기능이 아직 설정되지 않았어요. 관리자에게 문의해 주세요.',
+      });
+    }
+    const expiresAt = Date.now() + STUDIO_TOKEN_TTL_MS;
+    return json(res, 200, {
+      token: createStudioToken(secret, expiresAt),
+      expiresAt,
+      apiBase: studioUpstream.apiBase,
+    });
+  }
+
   const upstream = resolveAcademizerUpstream(env);
   if (!upstream.configured) {
     return json(res, 503, {
@@ -41,7 +65,7 @@ export default async function handler(req, res, options = {}) {
     });
   }
 
-  const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  const url = reqUrl;
   const action = (url.searchParams.get('action') || 'health').trim().toLowerCase();
   if (action !== 'health') {
     return json(res, 400, {
