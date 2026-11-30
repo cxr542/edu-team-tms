@@ -1375,8 +1375,27 @@
 
 .lunch-week-nav__today {
   display: flex;
-  margin: -0.2rem auto 0.4rem;
-  font-size: 0.72rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  width: 100%;
+  margin: 0 0 0.5rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid rgba(31, 61, 255, 0.35);
+  border-radius: 999px;
+  background: var(--primary-glow);
+  color: var(--primary);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.lunch-week-nav__today:hover,
+.lunch-week-nav__today:focus-visible {
+  background: var(--primary);
+  color: #fff;
 }
 
 .lunch-week {
