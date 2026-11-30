@@ -25,6 +25,7 @@ import {
   prepareProgressLabel,
   renderProgressLabel,
   isRetryableRenderFailure,
+  renderRecoveryAction,
 } from '../utils/studioReview.js';
 import './StudioPage.css';
 
@@ -151,7 +152,7 @@ export default function StudioPage() {
     if (err?.code === 'cancelled' || signal.aborted || unmountedRef.current) return;
     if (id && RECHECK_CODES.has(err?.code)) {
       // job may still be running on the engine: keep the id and let the admin re-check
-      setError({ message: studioErrorMessage(err), reset: false, recheck: 'prepare' });
+      setError({ message: studioErrorMessage(err), reset: true, recheck: 'prepare' });
       return;
     }
     setError({ message: studioErrorMessage(err), reset: needsReset(err) });
@@ -261,9 +262,15 @@ export default function StudioPage() {
         if (j.status === 'failed') {
           throw new StudioError('job_failed', j.error_code);
         }
+        if (renderRecoveryAction(j.status) === 'back_to_review') {
+          // the render request never reached the engine: keep the confirmed scripts and let the admin press render again
+          setError({ message: '영상 만들기 요청이 전달되지 않았어요. 다시 눌러 주세요.', reset: false });
+          setStage('review');
+          return;
+        }
         setError({
           message: studioErrorMessage(new StudioError('rejected', 'not_ready')),
-          reset: false,
+          reset: true,
           recheck: 'render',
         });
       } catch (err) {

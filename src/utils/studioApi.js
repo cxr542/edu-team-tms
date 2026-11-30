@@ -233,7 +233,7 @@ const defaultSleep = (ms, signal) =>
     );
   });
 
-const MAX_CONSECUTIVE_CONNECTION_ERRORS = 15 // ~30 s at the default 2 s interval;
+const MAX_CONSECUTIVE_CONNECTION_ERRORS = 15; // ~30 s at the default 2 s interval
 
 export async function pollLectureJob(
   session,

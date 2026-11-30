@@ -92,3 +92,9 @@ export function renderProgressLabel(job) {
 export function isRetryableRenderFailure(err) {
   return err?.code === 'job_failed' && (err.detail === 'tts_failed' || err.detail === 'render_failed');
 }
+
+// What to do when a render re-check finds a job that is neither rendering, done nor failed.
+// scripts_ready means the render request never reached the engine: return to review so it can be pressed again.
+export function renderRecoveryAction(status) {
+  return status === 'scripts_ready' ? 'back_to_review' : 'reset';
+}

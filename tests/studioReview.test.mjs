@@ -5,6 +5,7 @@ import {
   prepareProgressLabel,
   renderProgressLabel,
   isRetryableRenderFailure,
+  renderRecoveryAction,
   confirmAndNext,
   confirmedCount,
   editScript,
@@ -157,5 +158,16 @@ describe('studio page helpers', () => {
     expect(isRetryableRenderFailure({ code: 'job_failed', detail: 'render_failed' })).toBe(true);
     expect(isRetryableRenderFailure({ code: 'job_failed', detail: 'x' })).toBe(false);
     expect(isRetryableRenderFailure({ code: 'connection' })).toBe(false);
+  });
+});
+
+describe('renderRecoveryAction', () => {
+  it('sends scripts_ready back to review so the admin can press render again', () => {
+    expect(renderRecoveryAction('scripts_ready')).toBe('back_to_review');
+  });
+  it('offers a reset for any other unexpected status', () => {
+    expect(renderRecoveryAction('queued')).toBe('reset');
+    expect(renderRecoveryAction('preparing')).toBe('reset');
+    expect(renderRecoveryAction(undefined)).toBe('reset');
   });
 });
