@@ -19,16 +19,22 @@ function formatDay(date) {
   return date.toISOString().slice(0, 10);
 }
 
+/** 이번 주 칸에서 기록을 고칠 수 있는 날 수(서버와 같은 규칙: 오늘~6일 전) */
+export const BACKFILL_DAYS = 6;
+
 /**
  * 오늘이 속한 주의 월~금. 주말이면 다가오는 주가 아니라 지나간 주를 보여준다.
+ * weekOffset 이 -1 이면 그 전 주, -2 면 2주 전.
  * @param {string} todayKey
  * @param {LunchVisit[]} visits
+ * @param {number} [weekOffset]
  */
-export function buildWeekView(todayKey, visits = []) {
+export function buildWeekView(todayKey, visits = [], weekOffset = 0) {
   const today = parseDay(todayKey);
   const dow = today.getUTCDay(); // 0 일 ~ 6 토
   const offsetToMonday = dow === 0 ? 6 : dow - 1;
-  const monday = new Date(today.getTime() - offsetToMonday * DAY_MS);
+  const monday = new Date(today.getTime() - offsetToMonday * DAY_MS + weekOffset * 7 * DAY_MS);
+  const earliestEditable = formatDay(new Date(today.getTime() - BACKFILL_DAYS * DAY_MS));
   const byDay = new Map(visits.map((v) => [v.day, v]));
 
   return WEEKDAY_LABELS.map((label, i) => {
@@ -39,8 +45,19 @@ export function buildWeekView(todayKey, visits = []) {
       visit: byDay.get(key) || null,
       isToday: key === todayKey,
       isFuture: key > todayKey,
+      canBackfill: key <= todayKey && key >= earliestEditable,
     };
   });
+}
+
+/** 주 보기 제목: 이번 주 / 지난주 / N주 전 + 날짜 범위(11/23–11/27) */
+export function weekTitle(week, weekOffset = 0) {
+  const name = weekOffset === 0 ? '이번 주' : weekOffset === -1 ? '지난주' : `${-weekOffset}주 전`;
+  const md = (key) => {
+    const [, m, d] = key.split('-');
+    return `${Number(m)}/${Number(d)}`;
+  };
+  return { name, range: week.length ? `${md(week[0].key)}–${md(week[week.length - 1].key)}` : '' };
 }
 
 /**
