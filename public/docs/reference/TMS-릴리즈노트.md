@@ -7,6 +7,11 @@
 
 ## 2026-11-30
 
+### [신규] feat(lunch): 이번 주 점심에서 이전 주 넘겨 보기
+
+- feat(lunch): 이번 주 점심에서 이전 주 넘겨 보기
+- PR #320: https://github.com/cxr542/edu-team-tms/pull/320
+
 ### [수정] fix(preview): PR 미리보기 빈 화면 — "[SENSITIVE]" origin env 무시
 
 - fix(preview): PR 미리보기 빈 화면 — "[SENSITIVE]" origin env 무시
