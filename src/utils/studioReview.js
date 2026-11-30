@@ -1,0 +1,65 @@
+// Pure state helpers for the Academy Studio script-review step.
+// Every function returns a new state object and never mutates its input.
+
+export function initReview(slides) {
+  const list = Array.isArray(slides) ? slides : [];
+  return {
+    slides: list.slice(),
+    scripts: list.map((s) => (typeof s?.script === 'string' ? s.script : '')),
+    confirmed: list.map(() => false),
+    current: 0,
+    edited: false,
+    downloaded: false,
+  };
+}
+
+export function editScript(state, i, text) {
+  const scripts = state.scripts.slice();
+  scripts[i] = text;
+  return { ...state, scripts, edited: true };
+}
+
+export function confirmAndNext(state) {
+  const n = state.confirmed.length;
+  const confirmed = state.confirmed.slice();
+  confirmed[state.current] = true;
+  let current = state.current;
+  if (confirmed.every(Boolean)) {
+    current = Math.max(0, n - 1);
+  } else {
+    for (let step = 1; step <= n; step += 1) {
+      const candidate = (state.current + step) % n;
+      if (!confirmed[candidate]) {
+        current = candidate;
+        break;
+      }
+    }
+  }
+  return { ...state, confirmed, current };
+}
+
+export function goTo(state, i) {
+  const max = Math.max(0, state.confirmed.length - 1);
+  const current = Math.max(0, Math.min(i, max));
+  return { ...state, current };
+}
+
+export function goPrev(state) {
+  return goTo(state, state.current - 1);
+}
+
+export function confirmedCount(state) {
+  return state.confirmed.filter(Boolean).length;
+}
+
+export function canRender(state) {
+  return state.confirmed.length > 0 && state.confirmed.every(Boolean);
+}
+
+export function markDownloaded(state) {
+  return { ...state, downloaded: true };
+}
+
+export function shouldWarnBeforeUnload(state) {
+  return state.slides.length > 0 && !state.downloaded;
+}
