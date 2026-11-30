@@ -14,13 +14,19 @@ export function initReview(slides) {
 }
 
 export function editScript(state, i, text) {
+  if (!Number.isInteger(i) || i < 0 || i >= state.scripts.length) {
+    return { ...state };
+  }
   const scripts = state.scripts.slice();
-  scripts[i] = text;
-  return { ...state, scripts, edited: true };
+  scripts[i] = String(text ?? '');
+  return { ...state, scripts, edited: true, downloaded: false };
 }
 
 export function confirmAndNext(state) {
   const n = state.confirmed.length;
+  if (n === 0) {
+    return { ...state };
+  }
   const confirmed = state.confirmed.slice();
   confirmed[state.current] = true;
   let current = state.current;
@@ -53,7 +59,11 @@ export function confirmedCount(state) {
 }
 
 export function canRender(state) {
-  return state.confirmed.length > 0 && state.confirmed.every(Boolean);
+  return (
+    state.slides.length > 0 &&
+    state.confirmed.length === state.slides.length &&
+    state.confirmed.every(Boolean)
+  );
 }
 
 export function markDownloaded(state) {

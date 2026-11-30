@@ -93,4 +93,42 @@ describe('studioReview', () => {
     expect(confirmedCount(s)).toBe(0);
     expect(shouldWarnBeforeUnload(s)).toBe(false);
   });
+  it('confirmAndNext on an empty state leaves it empty and not renderable', () => {
+    const s = confirmAndNext(initReview([]));
+    expect(s.confirmed).toEqual([]);
+    expect(s.current).toBe(0);
+    expect(canRender(s)).toBe(false);
+    expect(canRender(confirmAndNext(initReview([])))).toBe(false);
+  });
+
+  it('editScript ignores out-of-range indexes', () => {
+    const s = initReview(slides);
+    expect(editScript(s, 3, 'x')).toEqual(s);
+    expect(editScript(s, -1, 'x')).toEqual(s);
+    expect(editScript(s, 3, 'x').edited).toBe(false);
+  });
+
+  it('editScript stores non-string text as a string', () => {
+    const s = initReview(slides);
+    expect(editScript(s, 0, undefined).scripts[0]).toBe('');
+    expect(editScript(s, 0, null).scripts[0]).toBe('');
+    expect(editScript(s, 0, 42).scripts[0]).toBe('42');
+  });
+
+  it('editScript clears downloaded so the unload warning returns', () => {
+    const d = markDownloaded(initReview(slides));
+    expect(d.downloaded).toBe(true);
+    const e = editScript(d, 0, '수정');
+    expect(e.downloaded).toBe(false);
+    expect(shouldWarnBeforeUnload(e)).toBe(true);
+  });
+
+  it('re-confirming with all slides confirmed from a non-last index moves to the last index', () => {
+    let s = initReview(slides);
+    s = confirmAndNext(confirmAndNext(confirmAndNext(s)));
+    s = goTo(s, 0);
+    s = confirmAndNext(s);
+    expect(s.confirmed).toEqual([true, true, true]);
+    expect(s.current).toBe(2);
+  });
 });
