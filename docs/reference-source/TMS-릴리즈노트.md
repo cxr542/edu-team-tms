@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-11-30
+
+### [신규] feat(studio): 아카데미 스튜디오 (베타) — PPT로 강의 영상 만들기
+
+- feat(studio): 아카데미 스튜디오 (베타) — PPT로 강의 영상 만들기
+- PR #319: https://github.com/cxr542/edu-team-tms/pull/319
+
 ## 2026-11-27
 
 ### [신규] feat(lunch): 팀 공용 식당 목록 + 구성원별 단골 공유
