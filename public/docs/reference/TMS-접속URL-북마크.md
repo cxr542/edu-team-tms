@@ -53,6 +53,7 @@
 | 이것도 (CSR) | https://edu-team-tms-ten.vercel.app/admin?module=csr |
 | PPT Academizer | https://edu-team-tms-ten.vercel.app/?mode=edit&access=admin&module=academizer |
 | 클라우드 챗봇 (실험) | https://edu-team-tms-ten.vercel.app/?mode=edit&access=admin&module=cloud-chatbot |
+| 아카데미 스튜디오 (베타), 관리자 전용 — PPT로 강의 영상 만들기 (구성원 접근 불가) | https://edu-team-tms-ten.vercel.app/admin?module=studio |
 | 참고문서 | https://edu-team-tms-ten.vercel.app/?mode=edit&access=admin&module=docs |
 
 **일지:** 관리자 화면에서 A/B/C 탭 전환·대리 입력 가능. **본인 업무 일지는 `/yhkim` 등 사용자 URL** 을 북마크하는 것을 권장합니다.
