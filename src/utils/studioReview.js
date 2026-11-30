@@ -73,3 +73,20 @@ export function markDownloaded(state) {
 export function shouldWarnBeforeUnload(state) {
   return state.slides.length > 0 && !state.downloaded;
 }
+
+export function lectureVideoFilename(originalName) {
+  const base = String(originalName || '').replace(/\.pptx$/i, '').trim();
+  return `${base || '강의'}-강의영상.mp4`;
+}
+
+export function prepareProgressLabel(job) {
+  const progress = Math.min(1, Math.max(0, Number(job?.progress) || 0));
+  const total = Array.isArray(job?.slides) ? job.slides.length : 0;
+  const head = '슬라이드 그림과 대본을 만드는 중…';
+  if (total > 0) return `${head} (${Math.round(progress * total)}/${total})`;
+  return `${head} (${Math.round(progress * 100)}%)`;
+}
+
+export function isRetryableRenderFailure(err) {
+  return err?.code === 'job_failed' && (err.detail === 'tts_failed' || err.detail === 'render_failed');
+}

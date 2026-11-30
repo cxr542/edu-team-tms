@@ -132,3 +132,23 @@ describe('studioReview', () => {
     expect(s.current).toBe(2);
   });
 });
+
+import { lectureVideoFilename, prepareProgressLabel, isRetryableRenderFailure } from '../src/utils/studioReview.js';
+
+describe('studio page helpers', () => {
+  it('builds the download filename', () => {
+    expect(lectureVideoFilename('CMP 소개.pptx')).toBe('CMP 소개-강의영상.mp4');
+    expect(lectureVideoFilename('a.PPTX')).toBe('a-강의영상.mp4');
+    expect(lectureVideoFilename('')).toBe('강의-강의영상.mp4');
+  });
+  it('labels prepare progress', () => {
+    expect(prepareProgressLabel({ progress: 0.5, slides: [1, 2, 3, 4] })).toBe('슬라이드 그림과 대본을 만드는 중… (2/4)');
+    expect(prepareProgressLabel({ progress: 0.25 })).toBe('슬라이드 그림과 대본을 만드는 중… (25%)');
+  });
+  it('detects retryable render failures', () => {
+    expect(isRetryableRenderFailure({ code: 'job_failed', detail: 'tts_failed' })).toBe(true);
+    expect(isRetryableRenderFailure({ code: 'job_failed', detail: 'render_failed' })).toBe(true);
+    expect(isRetryableRenderFailure({ code: 'job_failed', detail: 'x' })).toBe(false);
+    expect(isRetryableRenderFailure({ code: 'connection' })).toBe(false);
+  });
+});
