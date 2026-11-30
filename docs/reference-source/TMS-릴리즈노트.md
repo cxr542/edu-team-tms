@@ -7,6 +7,11 @@
 
 ## 2026-11-30
 
+### [업데이트] style(lunch): 「이번 주로」 버튼 눈에 띄게
+
+- style(lunch): 「이번 주로」 버튼 눈에 띄게
+- PR #322: https://github.com/cxr542/edu-team-tms/pull/322
+
 ### [신규] feat(lunch): 이번 주 점심에서 이전 주 넘겨 보기
 
 - feat(lunch): 이번 주 점심에서 이전 주 넘겨 보기
