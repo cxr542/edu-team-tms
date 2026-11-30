@@ -583,13 +583,14 @@ function LunchSidePanel({
         {weekOffset !== 0 && (
           <button
             type="button"
-            className="lunch-link lunch-week-nav__today"
+            className="lunch-week-nav__today"
             onClick={() => {
               setOpenKey(null);
               onWeekChange(0);
             }}
           >
-            이번 주로
+            <Undo2 size={13} aria-hidden />
+            이번 주로 돌아가기
           </button>
         )}
         <ol className="lunch-week">
