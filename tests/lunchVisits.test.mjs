@@ -135,3 +135,24 @@ describe('regularsByMember / regularOwners', () => {
     expect(regularOwners({ id: 'z', name: '없음' }, byMember)).toEqual([]);
   });
 });
+
+describe('buildWeekView weekOffset / weekTitle', () => {
+  it('이전 주로 옮기고, 고칠 수 있는 날(오늘~6일 전)을 표시한다', async () => {
+    const { buildWeekView, weekTitle } = await import('../src/utils/lunchVisits.js');
+    // 2026-11-30(월) 기준
+    const prev = buildWeekView('2026-11-30', [{ day: '2026-11-27', spotId: 'a', spotName: '순대실록' }], -1);
+    expect(prev.map((d) => d.key)).toEqual(['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27']);
+    expect(prev.map((d) => d.canBackfill)).toEqual([false, true, true, true, true]);
+    expect(prev[4].visit.spotName).toBe('순대실록');
+    expect(weekTitle(prev, -1)).toEqual({ name: '지난주', range: '11/23–11/27' });
+
+    const two = buildWeekView('2026-11-30', [], -2);
+    expect(two[0].key).toBe('2026-11-16');
+    expect(two.every((d) => !d.canBackfill && !d.isFuture)).toBe(true);
+    expect(weekTitle(two, -2).name).toBe('2주 전');
+
+    const now = buildWeekView('2026-11-30', [], 0);
+    expect(now.map((d) => d.canBackfill)).toEqual([true, false, false, false, false]);
+    expect(weekTitle(now, 0)).toEqual({ name: '이번 주', range: '11/30–12/4' });
+  });
+});

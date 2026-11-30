@@ -1328,6 +1328,57 @@
   font-size: 0.72rem;
 }
 
+.lunch-week-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  margin-bottom: 0.45rem;
+}
+
+.lunch-side__title.lunch-week-nav__title {
+  flex: 1;
+  justify-content: center;
+  gap: 0.25rem;
+  margin: 0;
+}
+
+.lunch-week-nav__title small {
+  margin-left: 0.25rem;
+  font-weight: 500;
+  font-size: 0.72rem;
+  color: var(--lunch-muted);
+}
+
+.lunch-week-nav__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 1px solid var(--lunch-border);
+  border-radius: 8px;
+  background: var(--lunch-surface);
+  color: var(--lunch-ink);
+  cursor: pointer;
+}
+
+.lunch-week-nav__btn:hover:not(:disabled) {
+  background: var(--primary-glow);
+}
+
+.lunch-week-nav__btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.lunch-week-nav__today {
+  display: flex;
+  margin: -0.2rem auto 0.4rem;
+  font-size: 0.72rem;
+}
+
 .lunch-week {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));

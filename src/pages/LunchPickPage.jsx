@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   MapPin,
   Pencil,
   Plus,
@@ -49,6 +51,7 @@ import { enrichSpotWithPriceInfo, formatMenuPrice } from '../utils/lunchMenuPric
 import {
   buildWeekView,
   findRegularSpots,
+  weekTitle,
   isRegularSpot,
   mergeVisitHistory,
   REGULAR_DAYS,
@@ -513,9 +516,28 @@ function WeekDayPicker({ day, catalog, top, busy, onRecord, onClear, onClose }) 
   );
 }
 
-function LunchSidePanel({ week, top, regulars = [], serverReady, canEdit, catalog, busy, onRecordDay, onClearDay, onFind }) {
+/** 기록을 120일치 불러오므로 그보다 앞 주는 비어 보인다 → 16주 전까지만 */
+const MIN_WEEK_OFFSET = -16;
+
+function LunchSidePanel({
+  week,
+  weekOffset = 0,
+  onWeekChange,
+  top,
+  regulars = [],
+  serverReady,
+  canEdit,
+  catalog,
+  busy,
+  onRecordDay,
+  onClearDay,
+  onFind,
+}) {
   const [openKey, setOpenKey] = useState(null);
   const openDay = week.find((d) => d.key === openKey) || null;
+
+  const title = weekTitle(week, weekOffset);
+  const anyEditable = canEdit && week.some((d) => d.canBackfill);
 
   const record = async (spot) => {
     const ok = await onRecordDay(openDay, spot);
@@ -529,11 +551,52 @@ function LunchSidePanel({ week, top, regulars = [], serverReady, canEdit, catalo
   return (
     <aside className="lunch-side" aria-label="점심 기록">
       <section className="lunch-side__card">
-        <h3 className="lunch-side__title">이번 주 점심</h3>
+        <div className="lunch-week-nav">
+          <button
+            type="button"
+            className="lunch-week-nav__btn"
+            onClick={() => {
+              setOpenKey(null);
+              onWeekChange(weekOffset - 1);
+            }}
+            disabled={weekOffset <= MIN_WEEK_OFFSET}
+            aria-label="이전 주"
+          >
+            <ChevronLeft size={15} aria-hidden />
+          </button>
+          <h3 className="lunch-side__title lunch-week-nav__title">
+            {title.name} 점심 <small>{title.range}</small>
+          </h3>
+          <button
+            type="button"
+            className="lunch-week-nav__btn"
+            onClick={() => {
+              setOpenKey(null);
+              onWeekChange(weekOffset + 1);
+            }}
+            disabled={weekOffset >= 0}
+            aria-label="다음 주"
+          >
+            <ChevronRight size={15} aria-hidden />
+          </button>
+        </div>
+        {weekOffset !== 0 && (
+          <button
+            type="button"
+            className="lunch-link lunch-week-nav__today"
+            onClick={() => {
+              setOpenKey(null);
+              onWeekChange(0);
+            }}
+          >
+            이번 주로
+          </button>
+        )}
         <ol className="lunch-week">
           {week.map((d) => {
             const text = d.visit ? d.visit.spotName : d.isToday ? '?' : '–';
-            const editable = canEdit && !d.isFuture;
+            // 서버는 오늘~6일 전까지만 기록·삭제를 받는다. 그보다 앞 주는 보기만.
+            const editable = canEdit && d.canBackfill;
             return (
               <li
                 key={d.key}
@@ -576,8 +639,11 @@ function LunchSidePanel({ week, top, regulars = [], serverReady, canEdit, catalo
         {!serverReady && (
           <p className="lunch-side__hint">서버 기록을 불러오지 못해 이 브라우저 기록으로 보여줘요.</p>
         )}
-        {serverReady && canEdit && !openDay && (
-          <p className="lunch-side__hint">칸을 누르면 그 날 점심을 바로 기록해요.</p>
+        {serverReady && anyEditable && !openDay && (
+          <p className="lunch-side__hint">칸을 누르면 그 날 점심을 바로 기록해요. (최근 7일)</p>
+        )}
+        {serverReady && canEdit && !anyEditable && (
+          <p className="lunch-side__hint">지난 기록은 보기만 할 수 있어요.</p>
         )}
       </section>
 
@@ -773,7 +839,11 @@ export default function LunchPickPage() {
     () => displayVisits.find((v) => v.day === todayKey) || null,
     [displayVisits, todayKey]
   );
-  const weekView = useMemo(() => buildWeekView(todayKey, displayVisits), [todayKey, displayVisits]);
+  const [weekOffset, setWeekOffset] = useState(0);
+  const weekView = useMemo(
+    () => buildWeekView(todayKey, displayVisits, weekOffset),
+    [todayKey, displayVisits, weekOffset]
+  );
   const topSpots = useMemo(() => topVisitedSpots(displayVisits, 3), [displayVisits]);
   /** 단골 = 최근 30일 3회 이상 간 곳(내 기록 기준) */
   const regulars = useMemo(() => findRegularSpots(displayVisits, todayKey), [displayVisits, todayKey]);
@@ -1343,6 +1413,8 @@ export default function LunchPickPage() {
 
           <LunchSidePanel
             week={weekView}
+            weekOffset={weekOffset}
+            onWeekChange={setWeekOffset}
             top={topSpots}
             regulars={regulars}
             serverReady={serverReady || visitsStatus === 'loading'}
