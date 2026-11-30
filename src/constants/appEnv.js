@@ -1,4 +1,4 @@
-import { TMS_ALT_ORIGIN, TMS_DEV_ORIGIN, TMS_ORIGIN } from './appUrls';
+import { TMS_ALT_ORIGIN, TMS_DEV_ORIGIN, TMS_ORIGIN, TMS_V1_ORIGIN, pickHttpOrigin } from './appUrls';
 import { URL_ACCESS_ADMIN } from './teamAccess';
 import {
   adminRoutePath,
@@ -32,7 +32,7 @@ const PROD_HOSTS = new Set([
 const PROD_ORIGINS = new Set([
   TMS_ORIGIN,
   TMS_ALT_ORIGIN,
-  import.meta.env.VITE_DEPLOY_ORIGIN,
+  pickHttpOrigin([import.meta.env.VITE_DEPLOY_ORIGIN], ''),
   'https://cxr542.github.io',
 ].filter(Boolean));
 
@@ -97,9 +97,16 @@ export function getProductionAppUrl(mode = 'edit', currentHref) {
     return mode === 'view' ? `${TMS_ORIGIN}/` : `${TMS_ORIGIN}${adminRoutePath()}`;
   }
 
-  const cur = new URL(href);
+  let cur;
+  let prod;
+  try {
+    cur = new URL(href);
+    prod = new URL(TMS_ORIGIN);
+  } catch {
+    // 잘못된 origin/href 로 렌더 전체가 깨지지 않도록 기본 운영 URL 로 대체
+    return mode === 'view' ? `${TMS_V1_ORIGIN}/` : `${TMS_V1_ORIGIN}${adminRoutePath()}`;
+  }
   const route = parseAppRoute(cur);
-  const prod = new URL(TMS_ORIGIN);
 
   if (route.scope === 'user' && route.memberCode) {
     prod.pathname = memberRoutePath(route.memberCode);
