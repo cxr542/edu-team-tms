@@ -98,7 +98,6 @@ import './pages/ReferenceDocsPage.css';
 const ReferenceDocsPage = lazy(() => import('./pages/ReferenceDocsPage'));
 import './pages/AcademizerPage.css';
 const AcademizerPage = lazy(() => import('./pages/AcademizerPage'));
-import './pages/StudioPage.css';
 const StudioPage = lazy(() => import('./pages/StudioPage'));
 import './pages/CloudChatbotEmbedPage.css';
 const CloudChatbotEmbedPage = lazy(() => import('./pages/CloudChatbotEmbedPage'));

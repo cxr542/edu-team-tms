@@ -34,3 +34,4 @@
 .studio-render { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--project-border, #e2e8f0); }
 .studio-hint, .studio-muted { margin: 0.4rem 0 0; font-size: 0.8rem; color: var(--project-muted, #64748b); }
 @media (max-width: 720px) { .studio-review { grid-template-columns: 1fr; } }
+.studio-file { margin: 0.25rem 0 0; font-size: 0.8rem; color: var(--project-muted, #64748b); }

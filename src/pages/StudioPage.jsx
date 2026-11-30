@@ -3,10 +3,12 @@ import { Loader2 } from 'lucide-react';
 import {
   createStudioSession,
   createLectureJob,
+  getLectureJob,
   pollLectureJob,
   fetchSlideImage,
   startRender,
   downloadLectureVideo,
+  StudioError,
   studioErrorMessage,
 } from '../utils/studioApi.js';
 import {
@@ -21,12 +23,15 @@ import {
   shouldWarnBeforeUnload,
   lectureVideoFilename,
   prepareProgressLabel,
+  renderProgressLabel,
   isRetryableRenderFailure,
 } from '../utils/studioReview.js';
 import './StudioPage.css';
 
 const EMPTY_REVIEW = initReview([]);
 const RESET_CODES = new Set(['job_missing', 'job_failed']);
+const RECHECK_CODES = new Set(['connection', 'session_expired']);
+const needsReset = (err) => RESET_CODES.has(err?.code) || Boolean(err?.detail?.startsWith?.('unexpected_status'));
 
 function StepBar({ stage, review }) {
   const total = review.slides.length;
@@ -128,6 +133,31 @@ export default function StudioPage() {
     setSlideError('');
   }, []);
 
+  const waitForScripts = useCallback(
+    async (id, signal) => {
+      const done = await pollLectureJob(session, id, {
+        until: (j) => j.status === 'scripts_ready',
+        onUpdate: setJob,
+        signal,
+      });
+      if (signal.aborted || unmountedRef.current) return;
+      setReview(initReview(done.slides || []));
+      setStage('review');
+    },
+    [session],
+  );
+
+  const handlePrepareError = useCallback((err, signal, id) => {
+    if (err?.code === 'cancelled' || signal.aborted || unmountedRef.current) return;
+    if (id && RECHECK_CODES.has(err?.code)) {
+      // job may still be running on the engine: keep the id and let the admin re-check
+      setError({ message: studioErrorMessage(err), reset: false, recheck: 'prepare' });
+      return;
+    }
+    setError({ message: studioErrorMessage(err), reset: needsReset(err) });
+    setStage('upload');
+  }, []);
+
   const onFile = useCallback(
     async (e) => {
       const file = e.target.files?.[0];
@@ -141,27 +171,30 @@ export default function StudioPage() {
       setError(null);
       setFileName(file.name);
       setJob(null);
+      setJobId('');
       setStage('prepare');
+      let id = '';
       try {
-        const { job_id: id } = await createLectureJob(session, file);
+        ({ job_id: id } = await createLectureJob(session, file));
         if (signal.aborted || unmountedRef.current) return;
         setJobId(id);
-        const done = await pollLectureJob(session, id, {
-          until: (j) => j.status === 'scripts_ready',
-          onUpdate: setJob,
-          signal,
-        });
-        if (signal.aborted || unmountedRef.current) return;
-        setReview(initReview(done.slides || []));
-        setStage('review');
+        await waitForScripts(id, signal);
       } catch (err) {
-        if (err?.code === 'cancelled' || signal.aborted || unmountedRef.current) return;
-        setError({ message: studioErrorMessage(err), reset: RESET_CODES.has(err?.code) || err?.detail?.startsWith?.('unexpected_status') });
-        setStage('upload');
+        handlePrepareError(err, signal, id);
       }
     },
-    [session, getSignal],
+    [session, getSignal, waitForScripts, handlePrepareError],
   );
+
+  const recheckPrepare = useCallback(async () => {
+    const signal = getSignal();
+    setError(null);
+    try {
+      await waitForScripts(jobId, signal);
+    } catch (err) {
+      handlePrepareError(err, signal, jobId);
+    }
+  }, [getSignal, jobId, waitForScripts, handlePrepareError]);
 
   const saveVideo = useCallback(
     async (signal) => {
@@ -175,9 +208,69 @@ export default function StudioPage() {
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 0);
+      setReview((r) => markDownloaded(r));
       return true;
     },
     [session, jobId, fileName],
+  );
+
+  const finishRender = useCallback(
+    async (signal) => {
+      setStage('done');
+      try {
+        await saveVideo(signal);
+      } catch (err) {
+        if (signal.aborted || unmountedRef.current) return;
+        // stay in `done`: the video exists, only the download failed
+        setError({ message: studioErrorMessage(err), reset: false });
+      }
+    },
+    [saveVideo],
+  );
+
+  const handleRenderError = useCallback((err, signal) => {
+    if (err?.code === 'cancelled' || signal.aborted || unmountedRef.current) return;
+    if (isRetryableRenderFailure(err)) {
+      setError({ message: studioErrorMessage(err), reset: false, retry: true });
+      setStage('review');
+      return;
+    }
+    if (RECHECK_CODES.has(err?.code)) {
+      setError({ message: studioErrorMessage(err), reset: false, recheck: 'render' });
+      setStage('render');
+      return;
+    }
+    setError({ message: studioErrorMessage(err), reset: needsReset(err) });
+    setStage('review');
+  }, []);
+
+  const recheckRender = useCallback(
+    async (signal) => {
+      setError(null);
+      setStage('render');
+      try {
+        const j = await getLectureJob(session, jobId);
+        if (signal.aborted || unmountedRef.current) return;
+        setJob(j);
+        if (j.status === 'done') return await finishRender(signal);
+        if (j.status === 'rendering') {
+          await pollLectureJob(session, jobId, { until: (x) => x.status === 'done', onUpdate: setJob, signal });
+          if (signal.aborted || unmountedRef.current) return;
+          return await finishRender(signal);
+        }
+        if (j.status === 'failed') {
+          throw new StudioError('job_failed', j.error_code);
+        }
+        setError({
+          message: studioErrorMessage(new StudioError('rejected', 'not_ready')),
+          reset: false,
+          recheck: 'render',
+        });
+      } catch (err) {
+        handleRenderError(err, signal);
+      }
+    },
+    [session, jobId, finishRender, handleRenderError],
   );
 
   const render = useCallback(async () => {
@@ -186,25 +279,31 @@ export default function StudioPage() {
     setStage('render');
     try {
       await startRender(session, jobId, review.scripts);
-      if (signal.aborted || unmountedRef.current) return;
+    } catch (err) {
+      if (err?.code === 'rejected' && err.detail === 'not_ready') {
+        // the engine may already be rendering (e.g. a lost response): check the job before complaining
+        return recheckRender(signal);
+      }
+      return handleRenderError(err, signal);
+    }
+    if (signal.aborted || unmountedRef.current) return;
+    try {
       await pollLectureJob(session, jobId, {
         until: (j) => j.status === 'done',
         onUpdate: setJob,
         signal,
       });
-      if (!(await saveVideo(signal))) return;
-      setReview((r) => markDownloaded(r));
-      setStage('done');
+      if (signal.aborted || unmountedRef.current) return;
     } catch (err) {
-      if (err?.code === 'cancelled' || signal.aborted || unmountedRef.current) return;
-      setError({
-        message: studioErrorMessage(err),
-        reset: RESET_CODES.has(err?.code) || err?.detail?.startsWith?.('unexpected_status'),
-        retry: isRetryableRenderFailure(err),
-      });
-      setStage('review');
+      return handleRenderError(err, signal);
     }
-  }, [session, jobId, review.scripts, getSignal, saveVideo]);
+    await finishRender(signal);
+  }, [session, jobId, review.scripts, getSignal, recheckRender, handleRenderError, finishRender]);
+
+  const onRecheck = useCallback(() => {
+    if (error?.recheck === 'prepare') return recheckPrepare();
+    return recheckRender(getSignal());
+  }, [error, recheckPrepare, recheckRender, getSignal]);
 
   const redownload = useCallback(async () => {
     const signal = getSignal();
@@ -234,6 +333,7 @@ export default function StudioPage() {
       <header className="studio-header">
         <h1>아카데미 스튜디오 (베타)</h1>
         <p>PPT를 올리면 슬라이드별 대본을 만들고, 확인한 대본으로 강의 영상을 만들어 드려요.</p>
+        {fileName && stage !== 'upload' && <p className="studio-file">파일: {fileName}</p>}
       </header>
       <StepBar stage={stage} review={review} />
 
@@ -244,6 +344,11 @@ export default function StudioPage() {
             {error.retry && (
               <button type="button" className="studio-secondary" onClick={render}>
                 영상 다시 만들기
+              </button>
+            )}
+            {error.recheck && (
+              <button type="button" className="studio-secondary" onClick={onRecheck}>
+                진행 상황 다시 확인
               </button>
             )}
             {error.reset && (
@@ -266,9 +371,11 @@ export default function StudioPage() {
 
       {stage === 'prepare' && (
         <section className="studio-card" aria-live="polite">
-          <p className="studio-status">
-            <Loader2 size={16} className="studio-spin" aria-hidden /> {prepareProgressLabel(job)}
-          </p>
+          {!error && (
+            <p className="studio-status">
+              <Loader2 size={16} className="studio-spin" aria-hidden /> {prepareProgressLabel(job)}
+            </p>
+          )}
           <div className="studio-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPct}>
             <div className="studio-progress__bar" style={{ width: `${progressPct}%` }} />
           </div>
@@ -333,10 +440,15 @@ export default function StudioPage() {
                 모든 슬라이드를 확인하면 영상을 만들 수 있어요 ({confirmedCount(review)}/{total})
               </p>
             )}
-            {rendering && (
-              <p className="studio-status" aria-live="polite">
-                <Loader2 size={16} className="studio-spin" aria-hidden /> 음성과 영상을 만드는 중…
-              </p>
+            {rendering && !error && (
+              <div aria-live="polite">
+                <p className="studio-status">
+                  <Loader2 size={16} className="studio-spin" aria-hidden /> {renderProgressLabel(job)}
+                </p>
+                <div className="studio-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPct}>
+                  <div className="studio-progress__bar" style={{ width: `${progressPct}%` }} />
+                </div>
+              </div>
             )}
             {finished && (
               <>
