@@ -60,7 +60,8 @@ export default function StudioPage() {
   const [job, setJob] = useState(null);
   const [review, setReview] = useState(EMPTY_REVIEW);
   const [error, setError] = useState(null);
-  const [slideUrl, setSlideUrl] = useState('');
+  const [slideImg, setSlideImg] = useState(null);
+  const [downloading, setDownloading] = useState(false);
   const [slideError, setSlideError] = useState('');
 
   const unmountedRef = useRef(false);
@@ -96,13 +97,13 @@ export default function StudioPage() {
     if (!jobId || !hasSlides) return undefined;
     let cancelled = false;
     let url = '';
-    setSlideUrl('');
+    setSlideImg(null);
     setSlideError('');
     fetchSlideImage(session, jobId, slideNumber)
       .then((blob) => {
         if (cancelled) return;
         url = URL.createObjectURL(blob);
-        setSlideUrl(url);
+        setSlideImg({ n: slideNumber, url });
       })
       .catch((e) => {
         if (!cancelled) setSlideError(studioErrorMessage(e));
@@ -123,7 +124,7 @@ export default function StudioPage() {
     setJob(null);
     setReview(EMPTY_REVIEW);
     setError(null);
-    setSlideUrl('');
+    setSlideImg(null);
     setSlideError('');
   }, []);
 
@@ -208,11 +209,14 @@ export default function StudioPage() {
   const redownload = useCallback(async () => {
     const signal = getSignal();
     setError(null);
+    setDownloading(true);
     try {
       await saveVideo(signal);
     } catch (err) {
       if (signal.aborted || unmountedRef.current) return;
       setError({ message: studioErrorMessage(err), reset: false });
+    } finally {
+      if (!unmountedRef.current) setDownloading(false);
     }
   }, [getSignal, saveVideo]);
 
@@ -275,8 +279,8 @@ export default function StudioPage() {
         <section className="studio-card">
           <div className="studio-review">
             <div className="studio-slide">
-              {slideUrl ? (
-                <img src={slideUrl} alt={`슬라이드 ${cur + 1}`} />
+              {slideImg && slideImg.n === slideNumber ? (
+                <img src={slideImg.url} alt={`슬라이드 ${cur + 1}`} />
               ) : (
                 <p className="studio-muted">{slideError || '슬라이드 그림을 불러오는 중…'}</p>
               )}
@@ -301,7 +305,7 @@ export default function StudioPage() {
                   type="button"
                   className={`studio-list__btn ${i === cur ? 'is-current' : ''}`}
                   disabled={rendering}
-                  onClick={() => { setSlideUrl(''); setReview((r) => goTo(r, i)); }}
+                  onClick={() => setReview((r) => goTo(r, i))}
                 >
                   {review.confirmed[i] && <span aria-label="확인함">✓ </span>}
                   {i + 1}
@@ -312,10 +316,10 @@ export default function StudioPage() {
           </ol>
 
           <div className="studio-actions">
-            <button type="button" className="studio-secondary" disabled={rendering || cur === 0} onClick={() => { setSlideUrl(''); setReview((r) => goPrev(r)); }}>
+            <button type="button" className="studio-secondary" disabled={rendering || cur === 0} onClick={() => setReview((r) => goPrev(r))}>
               이전
             </button>
-            <button type="button" className="studio-primary" disabled={rendering} onClick={() => { setSlideUrl(''); setReview((r) => confirmAndNext(r)); }}>
+            <button type="button" className="studio-primary" disabled={rendering} onClick={() => setReview((r) => confirmAndNext(r))}>
               확인, 다음
             </button>
           </div>
@@ -337,7 +341,7 @@ export default function StudioPage() {
             {finished && (
               <>
                 <p className="studio-hint">영상이 만들어졌어요 ({lectureVideoFilename(fileName)})</p>
-                <button type="button" className="studio-secondary" onClick={redownload}>
+                <button type="button" className="studio-secondary" disabled={downloading} onClick={redownload}>
                   다시 내려받기
                 </button>
               </>
