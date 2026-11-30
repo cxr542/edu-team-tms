@@ -30,6 +30,7 @@ import {
   Trello,
   Crown,
   Zap,
+  Clapperboard,
   Menu,
 } from 'lucide-react';
 import LeaderKpiApprovalBell from './LeaderKpiApprovalBell';
@@ -251,6 +252,7 @@ export default function AppShell({
     'kpi-report': PieChart,
     'kpi-approve': CheckCircle,
     automation: Zap,
+    studio: Clapperboard,
   };
   const renderOrdered = (group, badges = {}) =>
     orderOf(group).map((id) => {
