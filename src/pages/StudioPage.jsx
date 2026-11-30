@@ -35,7 +35,7 @@ function StepBar({ stage, review }) {
     { key: 'review', label: total ? `2. 대본 확인 ${confirmedCount(review)}/${total}` : '2. 대본 확인' },
     { key: 'video', label: '3. 영상' },
   ];
-  const current = stage === 'upload' ? 0 : stage === 'review' ? 1 : 2;
+  const current = stage === 'upload' || stage === 'prepare' ? 0 : stage === 'review' ? 1 : 2;
   return (
     <ol className="studio-steps" aria-label="진행 단계">
       {steps.map((s, i) => (
@@ -63,17 +63,23 @@ export default function StudioPage() {
   const [slideUrl, setSlideUrl] = useState('');
   const [slideError, setSlideError] = useState('');
 
+  const unmountedRef = useRef(false);
+
   const getSignal = useCallback(() => {
-    if (!abortRef.current || abortRef.current.signal.aborted) abortRef.current = new AbortController();
+    if (!abortRef.current) abortRef.current = new AbortController();
     return abortRef.current.signal;
   }, []);
 
   useEffect(() => {
-    getSignal();
-    return () => abortRef.current?.abort();
-  }, [getSignal]);
+    unmountedRef.current = false;
+    abortRef.current = new AbortController();
+    return () => {
+      unmountedRef.current = true;
+      abortRef.current?.abort();
+    };
+  }, []);
 
-  const warn = shouldWarnBeforeUnload(review);
+  const warn = shouldWarnBeforeUnload(review) || stage === 'prepare' || stage === 'render';
   useEffect(() => {
     if (!warn) return undefined;
     const handler = (e) => {
@@ -84,10 +90,10 @@ export default function StudioPage() {
     return () => window.removeEventListener('beforeunload', handler);
   }, [warn]);
 
+  const hasSlides = review.slides.length > 0;
   const slideNumber = review.slides[review.current]?.index ?? review.current + 1;
   useEffect(() => {
-    if (stage !== 'review' && stage !== 'render' && stage !== 'done') return undefined;
-    if (!jobId || review.slides.length === 0) return undefined;
+    if (!jobId || !hasSlides) return undefined;
     let cancelled = false;
     let url = '';
     setSlideUrl('');
@@ -105,9 +111,10 @@ export default function StudioPage() {
       cancelled = true;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [session, jobId, slideNumber, stage, review.slides.length]);
+  }, [session, jobId, slideNumber, hasSlides]);
 
   const reset = useCallback(() => {
+    if (unmountedRef.current) return;
     abortRef.current?.abort();
     abortRef.current = new AbortController();
     setStage('upload');
@@ -129,22 +136,25 @@ export default function StudioPage() {
         setError({ message: '.pptx 파일만 올릴 수 있어요.', reset: false });
         return;
       }
+      const signal = getSignal();
       setError(null);
       setFileName(file.name);
       setJob(null);
       setStage('prepare');
       try {
         const { job_id: id } = await createLectureJob(session, file);
+        if (signal.aborted || unmountedRef.current) return;
         setJobId(id);
         const done = await pollLectureJob(session, id, {
           until: (j) => j.status === 'scripts_ready',
           onUpdate: setJob,
-          signal: getSignal(),
+          signal,
         });
+        if (signal.aborted || unmountedRef.current) return;
         setReview(initReview(done.slides || []));
         setStage('review');
       } catch (err) {
-        if (err?.code === 'cancelled') return;
+        if (err?.code === 'cancelled' || signal.aborted || unmountedRef.current) return;
         setError({ message: studioErrorMessage(err), reset: RESET_CODES.has(err?.code) || err?.detail?.startsWith?.('unexpected_status') });
         setStage('upload');
       }
@@ -152,17 +162,10 @@ export default function StudioPage() {
     [session, getSignal],
   );
 
-  const render = useCallback(async () => {
-    setError(null);
-    setStage('render');
-    try {
-      await startRender(session, jobId, review.scripts);
-      await pollLectureJob(session, jobId, {
-        until: (j) => j.status === 'done',
-        onUpdate: setJob,
-        signal: getSignal(),
-      });
+  const saveVideo = useCallback(
+    async (signal) => {
       const blob = await downloadLectureVideo(session, jobId);
+      if (signal.aborted || unmountedRef.current) return false;
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -170,11 +173,29 @@ export default function StudioPage() {
       document.body.appendChild(a);
       a.click();
       a.remove();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 0);
+      return true;
+    },
+    [session, jobId, fileName],
+  );
+
+  const render = useCallback(async () => {
+    const signal = getSignal();
+    setError(null);
+    setStage('render');
+    try {
+      await startRender(session, jobId, review.scripts);
+      if (signal.aborted || unmountedRef.current) return;
+      await pollLectureJob(session, jobId, {
+        until: (j) => j.status === 'done',
+        onUpdate: setJob,
+        signal,
+      });
+      if (!(await saveVideo(signal))) return;
       setReview((r) => markDownloaded(r));
       setStage('done');
     } catch (err) {
-      if (err?.code === 'cancelled') return;
+      if (err?.code === 'cancelled' || signal.aborted || unmountedRef.current) return;
       setError({
         message: studioErrorMessage(err),
         reset: RESET_CODES.has(err?.code) || err?.detail?.startsWith?.('unexpected_status'),
@@ -182,12 +203,25 @@ export default function StudioPage() {
       });
       setStage('review');
     }
-  }, [session, jobId, review.scripts, fileName, getSignal]);
+  }, [session, jobId, review.scripts, getSignal, saveVideo]);
+
+  const redownload = useCallback(async () => {
+    const signal = getSignal();
+    setError(null);
+    try {
+      await saveVideo(signal);
+    } catch (err) {
+      if (signal.aborted || unmountedRef.current) return;
+      setError({ message: studioErrorMessage(err), reset: false });
+    }
+  }, [getSignal, saveVideo]);
 
   const total = review.slides.length;
   const cur = review.current;
   const slide = review.slides[cur];
   const rendering = stage === 'render';
+  const finished = stage === 'done';
+  const locked = rendering || finished;
   const emptyScript = useMemo(() => review.scripts[cur]?.trim() === '', [review.scripts, cur]);
   const progressPct = Math.round(Math.min(1, Math.max(0, Number(job?.progress) || 0)) * 100);
 
@@ -252,7 +286,8 @@ export default function StudioPage() {
               <textarea
                 id="studio-script-text"
                 value={review.scripts[cur]}
-                disabled={rendering}
+                disabled={locked}
+                readOnly={locked}
                 onChange={(e) => setReview((r) => editScript(r, cur, e.target.value))}
               />
               {emptyScript && <p className="studio-hint">이 슬라이드는 3초 동안 소리 없이 보여요</p>}
@@ -266,7 +301,7 @@ export default function StudioPage() {
                   type="button"
                   className={`studio-list__btn ${i === cur ? 'is-current' : ''}`}
                   disabled={rendering}
-                  onClick={() => setReview((r) => goTo(r, i))}
+                  onClick={() => { setSlideUrl(''); setReview((r) => goTo(r, i)); }}
                 >
                   {review.confirmed[i] && <span aria-label="확인함">✓ </span>}
                   {i + 1}
@@ -277,19 +312,19 @@ export default function StudioPage() {
           </ol>
 
           <div className="studio-actions">
-            <button type="button" className="studio-secondary" disabled={rendering || cur === 0} onClick={() => setReview((r) => goPrev(r))}>
+            <button type="button" className="studio-secondary" disabled={rendering || cur === 0} onClick={() => { setSlideUrl(''); setReview((r) => goPrev(r)); }}>
               이전
             </button>
-            <button type="button" className="studio-primary" disabled={rendering} onClick={() => setReview((r) => confirmAndNext(r))}>
+            <button type="button" className="studio-primary" disabled={rendering} onClick={() => { setSlideUrl(''); setReview((r) => confirmAndNext(r)); }}>
               확인, 다음
             </button>
           </div>
 
           <div className="studio-render">
-            <button type="button" className="studio-primary" disabled={!canRender(review) || rendering} onClick={render}>
+            <button type="button" className="studio-primary" disabled={!canRender(review) || locked} onClick={render}>
               영상 만들기
             </button>
-            {!canRender(review) && (
+            {!canRender(review) && !finished && (
               <p className="studio-hint">
                 모든 슬라이드를 확인하면 영상을 만들 수 있어요 ({confirmedCount(review)}/{total})
               </p>
@@ -299,7 +334,14 @@ export default function StudioPage() {
                 <Loader2 size={16} className="studio-spin" aria-hidden /> 음성과 영상을 만드는 중…
               </p>
             )}
-            {stage === 'done' && <p className="studio-hint">영상을 내려받았어요. ({lectureVideoFilename(fileName)})</p>}
+            {finished && (
+              <>
+                <p className="studio-hint">영상이 만들어졌어요 ({lectureVideoFilename(fileName)})</p>
+                <button type="button" className="studio-secondary" onClick={redownload}>
+                  다시 내려받기
+                </button>
+              </>
+            )}
           </div>
         </section>
       )}

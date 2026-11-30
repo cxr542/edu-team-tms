@@ -81,10 +81,7 @@ export function lectureVideoFilename(originalName) {
 
 export function prepareProgressLabel(job) {
   const progress = Math.min(1, Math.max(0, Number(job?.progress) || 0));
-  const total = Array.isArray(job?.slides) ? job.slides.length : 0;
-  const head = '슬라이드 그림과 대본을 만드는 중…';
-  if (total > 0) return `${head} (${Math.round(progress * total)}/${total})`;
-  return `${head} (${Math.round(progress * 100)}%)`;
+  return `슬라이드 그림과 대본을 만드는 중… (${Math.round(progress * 100)}%)`;
 }
 
 export function isRetryableRenderFailure(err) {

@@ -288,6 +288,10 @@ describe('pollLectureJob', () => {
 });
 
 describe('studioErrorMessage', () => {
+  it('maps not_ready and count_mismatch', () => {
+    expect(studioErrorMessage(new StudioError('rejected', 'not_ready'))).toBe('아직 영상을 만들 수 있는 상태가 아니에요. 잠시 뒤 다시 시도해 주세요.');
+    expect(studioErrorMessage(new StudioError('rejected', 'count_mismatch'))).toBe('슬라이드 수가 맞지 않아요. 처음부터 다시 해 주세요.');
+  });
   it('has fixed texts', () => {
     expect(studioErrorMessage(new StudioError('session_expired'))).toBe(
       '관리자 로그인이 만료됐어요. 다시 로그인한 뒤 이어서 진행해 주세요.',

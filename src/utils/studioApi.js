@@ -39,6 +39,8 @@ export function studioErrorMessage(err) {
       return '작업을 취소했어요.';
     case 'rejected':
       if (detail === 'unconfigured') return UNCONFIGURED_MESSAGE;
+      if (detail === 'not_ready') return '아직 영상을 만들 수 있는 상태가 아니에요. 잠시 뒤 다시 시도해 주세요.';
+      if (detail === 'count_mismatch') return '슬라이드 수가 맞지 않아요. 처음부터 다시 해 주세요.';
       if (detail === 'not_found') return '아직 준비되지 않았거나 찾을 수 없어요. 잠시 뒤 다시 시도해 주세요.';
       if (detail && !/^\d{3}$/.test(String(detail))) return String(detail);
       return `요청을 처리하지 못했어요. (${detail || '알 수 없음'})`;
