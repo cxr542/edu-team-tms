@@ -28,7 +28,7 @@ export function studioErrorMessage(err) {
   const detail = err?.detail;
   switch (code) {
     case 'session_expired':
-      return '관리자 로그인이 만료됐어요. 다시 로그인한 뒤 이어서 진행해 주세요.';
+      return '관리자 로그인이 필요해요. /admin 에서 다시 로그인한 뒤 이어서 진행해 주세요.';
     case 'job_missing':
       return '작업을 찾을 수 없어요. 서버가 다시 시작됐을 수 있어요. 파일을 다시 올려 주세요.';
     case 'job_failed':
@@ -233,7 +233,7 @@ const defaultSleep = (ms, signal) =>
     );
   });
 
-const MAX_CONSECUTIVE_CONNECTION_ERRORS = 3;
+const MAX_CONSECUTIVE_CONNECTION_ERRORS = 15 // ~30 s at the default 2 s interval;
 
 export async function pollLectureJob(
   session,

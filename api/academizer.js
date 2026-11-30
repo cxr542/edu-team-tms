@@ -6,6 +6,7 @@
 import { resolveAcademizerUpstream } from '../server/api-utils/academizerUpstream.js';
 import { hasValidAdminSession } from '../server/api-utils/adminSession.js';
 import { STUDIO_TOKEN_TTL_MS, createStudioToken } from '../server/api-utils/studioToken.js';
+import { isAdminRouteReferer } from '../server/api-utils/requestScope.js';
 import { isAllowedPublishOrigin } from '../server/api-utils/publishOrigin.js';
 
 function canUse(req) {
@@ -36,6 +37,9 @@ export default async function handler(req, res, options = {}) {
   const env = options.env || process.env;
   const reqUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   if ((reqUrl.searchParams.get('action') || '').trim().toLowerCase() === 'studio-token') {
+    if (!isAdminRouteReferer(req)) {
+      return json(res, 403, { error: 'Forbidden' });
+    }
     if (!hasValidAdminSession(req)) {
       return json(res, 401, { error: 'Unauthorized' });
     }

@@ -3,6 +3,7 @@ import {
   canRender,
   lectureVideoFilename,
   prepareProgressLabel,
+  renderProgressLabel,
   isRetryableRenderFailure,
   confirmAndNext,
   confirmedCount,
@@ -146,6 +147,10 @@ describe('studio page helpers', () => {
     expect(prepareProgressLabel({ progress: 0.5, slides: [1, 2, 3, 4] })).toBe('슬라이드 그림과 대본을 만드는 중… (50%)');
     expect(prepareProgressLabel({ progress: 0.256 })).toBe('슬라이드 그림과 대본을 만드는 중… (26%)');
     expect(prepareProgressLabel(null)).toBe('슬라이드 그림과 대본을 만드는 중… (0%)');
+  });
+  it('labels render progress', () => {
+    expect(renderProgressLabel({ progress: 0.5 })).toBe('음성과 영상을 만드는 중… (50%)');
+    expect(renderProgressLabel(null)).toBe('음성과 영상을 만드는 중… (0%)');
   });
   it('detects retryable render failures', () => {
     expect(isRetryableRenderFailure({ code: 'job_failed', detail: 'tts_failed' })).toBe(true);

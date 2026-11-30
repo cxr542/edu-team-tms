@@ -259,7 +259,7 @@ describe('pollLectureJob', () => {
     });
   });
 
-  it('tolerates 3 consecutive connection errors but not 4', async () => {
+  it('tolerates 15 consecutive connection errors (~30 s) but not 16', async () => {
     const mkSession = (seq) => ({
       request: async () => {
         const x = seq.shift();
@@ -267,13 +267,13 @@ describe('pollLectureJob', () => {
         return json(200, x);
       },
     });
-    const ok = await pollLectureJob(mkSession(['err', 'err', 'err', { status: 'done' }]), 'j', {
+    const ok = await pollLectureJob(mkSession([...Array(15).fill('err'), { status: 'done' }]), 'j', {
       until: (j) => j.status === 'done',
       sleep: async () => {},
     });
     expect(ok.status).toBe('done');
     await expect(
-      pollLectureJob(mkSession(['err', 'err', 'err', 'err']), 'j', { until: () => true, sleep: async () => {} }),
+      pollLectureJob(mkSession(Array(16).fill('err')), 'j', { until: () => true, sleep: async () => {} }),
     ).rejects.toMatchObject({ code: 'connection' });
   });
 
@@ -294,7 +294,7 @@ describe('studioErrorMessage', () => {
   });
   it('has fixed texts', () => {
     expect(studioErrorMessage(new StudioError('session_expired'))).toBe(
-      '관리자 로그인이 만료됐어요. 다시 로그인한 뒤 이어서 진행해 주세요.',
+      '관리자 로그인이 필요해요. /admin 에서 다시 로그인한 뒤 이어서 진행해 주세요.',
     );
     expect(studioErrorMessage(new StudioError('job_missing'))).toBe(
       '작업을 찾을 수 없어요. 서버가 다시 시작됐을 수 있어요. 파일을 다시 올려 주세요.',

@@ -58,6 +58,15 @@ describe('studio token', () => {
     expect(parse(res).token).toBeUndefined();
   });
 
+  it('403 without the admin route referer even with an admin session', async () => {
+    const res = await call(
+      { referer: `${ORIGIN}/yhkim`, cookie: createAdminSessionCookie().split(';')[0] },
+      { STUDIO_TOKEN_SECRET: 'test-secret', PPT_ACADEMIZER_API_URL: 'https://engine.example' },
+    );
+    expect(res.statusCode).toBe(403);
+    expect(parse(res).token).toBeUndefined();
+  });
+
   it('503 when STUDIO_TOKEN_SECRET is missing', async () => {
     const res = await call(adminHeaders(), { PPT_ACADEMIZER_API_URL: 'https://engine.example' });
     expect(res.statusCode).toBe(503);

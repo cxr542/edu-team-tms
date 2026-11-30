@@ -84,6 +84,11 @@ export function prepareProgressLabel(job) {
   return `슬라이드 그림과 대본을 만드는 중… (${Math.round(progress * 100)}%)`;
 }
 
+export function renderProgressLabel(job) {
+  const progress = Math.min(1, Math.max(0, Number(job?.progress) || 0));
+  return `음성과 영상을 만드는 중… (${Math.round(progress * 100)}%)`;
+}
+
 export function isRetryableRenderFailure(err) {
   return err?.code === 'job_failed' && (err.detail === 'tts_failed' || err.detail === 'render_failed');
 }
