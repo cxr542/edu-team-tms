@@ -30,7 +30,8 @@ async function callApi(method, body, query = '') {
 export function useLunchVisits() {
   const [visits, setVisits] = useState([]);
   const [today, setToday] = useState(() => kstTodayKey());
-  const [status, setStatus] = useState('loading'); // loading | ready | unavailable
+  // loading | ready | unavailable | no-member(관리자 화면처럼 구성원이 없는 주소 — 서버가 403으로 거절)
+  const [status, setStatus] = useState('loading');
   const [message, setMessage] = useState('');
 
   useEffect(() => {
@@ -42,7 +43,7 @@ export function useLunchVisits() {
         if (r.data.today) setToday(r.data.today);
         setStatus('ready');
       } else {
-        setStatus('unavailable');
+        setStatus(r.httpStatus === 403 ? 'no-member' : 'unavailable');
         setMessage(r.message || '');
       }
     });

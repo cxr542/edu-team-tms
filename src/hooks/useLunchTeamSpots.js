@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { normalizeLunchTags } from './useLunchCustomSpots';
 
 export const LUNCH_SPOTS_API = '/api/lunch-spots';
-export const LUNCH_TEAM_VISITS_API = '/api/lunch-visits?scope=team&days=30';
+export const LUNCH_TEAM_VISITS_API = '/api/lunch-visits?scope=team';
 
 async function callApi(method, { query = '', body } = {}) {
   let res;
@@ -91,12 +91,12 @@ export function useLunchTeamSpots() {
   return { spots, status, actor, addSpot, updateSpot, removeSpot, canManage };
 }
 
-/** 팀 전체 최근 30일 점심 기록(서로의 단골 보기용). 못 불러오면 빈 목록. */
-export function useLunchTeamVisits(refreshKey) {
+/** 팀 전체 점심 기록(기본 30일 — 서로의 단골 보기용, 관리자 화면은 120일). 못 불러오면 빈 목록. */
+export function useLunchTeamVisits(refreshKey, days = 30) {
   const [visits, setVisits] = useState([]);
   useEffect(() => {
     let alive = true;
-    fetch(LUNCH_TEAM_VISITS_API, { credentials: 'same-origin' })
+    fetch(`${LUNCH_TEAM_VISITS_API}&days=${days}`, { credentials: 'same-origin' })
       .then((res) => res.json().then((data) => ({ res, data })))
       .then(({ res, data }) => {
         if (alive && res.ok && data?.ok === true) setVisits(Array.isArray(data.visits) ? data.visits : []);
@@ -105,6 +105,6 @@ export function useLunchTeamVisits(refreshKey) {
     return () => {
       alive = false;
     };
-  }, [refreshKey]);
+  }, [refreshKey, days]);
   return visits;
 }

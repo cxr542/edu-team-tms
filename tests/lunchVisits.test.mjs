@@ -156,3 +156,11 @@ describe('buildWeekView weekOffset / weekTitle', () => {
     expect(weekTitle(now, 0)).toEqual({ name: '이번 주', range: '11/30–12/4' });
   });
 });
+
+describe('visitsFromLegacyHistory manual ids', () => {
+  it('이름만 적어 기록한 곳(manual:이름)은 이름만 보여준다', async () => {
+    const { visitsFromLegacyHistory } = await import('../src/utils/lunchVisits.js');
+    const out = visitsFromLegacyHistory({ 'manual:버거킹': '2026-11-30T02:32:58.997Z' });
+    expect(out[0]).toMatchObject({ day: '2026-11-30', spotName: '버거킹' });
+  });
+});
