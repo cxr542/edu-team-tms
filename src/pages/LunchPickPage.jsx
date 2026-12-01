@@ -38,7 +38,7 @@ import { useLunchNearbySpots } from '../hooks/useLunchNearbySpots';
 import { useLunchSpots } from '../hooks/useLunchSpots';
 import { useLunchTeamSpots, useLunchTeamVisits } from '../hooks/useLunchTeamSpots';
 import { useLunchVisits } from '../hooks/useLunchVisits';
-import { findKpiMember } from '../constants/kpiMembers';
+import { findKpiMember, TEAM_KPI_MEMBERS } from '../constants/kpiMembers';
 import {
   buildHistoryExcludeIds,
   kakaoPlaceToSpot,
@@ -527,6 +527,7 @@ function LunchSidePanel({
   regulars = [],
   serverReady,
   noMember = false,
+  teamWeek = null,
   canEdit,
   catalog,
   busy,
@@ -594,6 +595,36 @@ function LunchSidePanel({
             이번 주로 돌아가기
           </button>
         )}
+        {teamWeek ? (
+          <table className="lunch-teamweek">
+            <thead>
+              <tr>
+                <th aria-label="구성원" />
+                {week.map((d) => (
+                  <th key={d.key} className={d.isToday ? 'is-today' : ''}>
+                    {d.label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {teamWeek.map((row) => (
+                <tr key={row.code}>
+                  <th scope="row">{row.label}</th>
+                  {row.week.map((d) => (
+                    <td
+                      key={d.key}
+                      className={`${d.isToday ? 'is-today' : ''}${d.isFuture ? ' is-future' : ''}`}
+                      title={d.visit?.spotName || ''}
+                    >
+                      {d.visit ? d.visit.spotName : '–'}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
         <ol className="lunch-week">
           {week.map((d) => {
             const text = d.visit ? d.visit.spotName : d.isToday ? '?' : '–';
@@ -626,6 +657,7 @@ function LunchSidePanel({
             );
           })}
         </ol>
+        )}
         {openDay && (
           <WeekDayPicker
             key={openDay.key}
@@ -640,7 +672,7 @@ function LunchSidePanel({
         )}
         {noMember && (
           <p className="lunch-side__hint">
-            관리자 화면에는 개인 점심 기록이 없어요. 위쪽 「구성원 A」 화면에서 기록하고 볼 수 있어요.
+            관리자 화면에서는 구성원 모두의 점심을 보기만 해요. 기록은 각자 구성원 화면에서 해요.
           </p>
         )}
         {!serverReady && !noMember && (
@@ -656,7 +688,7 @@ function LunchSidePanel({
 
       <section className="lunch-side__card">
         <h3 className="lunch-side__title">
-          자주 간 곳 <small>최근 120일</small>
+          {teamWeek ? '팀이 자주 간 곳' : '자주 간 곳'} <small>최근 120일</small>
         </h3>
         {top.length ? (
           <ul className="lunch-top">
@@ -860,7 +892,31 @@ export default function LunchPickPage() {
 
   /** 팀 전체 단골(구성원별) — 내 기록이 바뀌면 다시 불러온다 */
   const myMemberCode = team.actor && team.actor !== 'admin' ? team.actor : null;
-  const teamVisits = useLunchTeamVisits(serverVisits.map((v) => `${v.day}:${v.spotId}`).join('|'));
+  // 관리자 화면은 구성원 모두의 점심을 보여주므로 주 넘기기 범위(120일)만큼 불러온다.
+  const teamVisits = useLunchTeamVisits(
+    serverVisits.map((v) => `${v.day}:${v.spotId}`).join('|'),
+    noMember ? 120 : 30
+  );
+  /** 관리자 화면: 구성원별 그 주 점심(보기만) */
+  const teamWeek = useMemo(
+    () =>
+      noMember
+        ? TEAM_KPI_MEMBERS.map((m) => ({
+            code: m.code,
+            label: memberShortName(m.code),
+            week: buildWeekView(
+              todayKey,
+              teamVisits.filter((v) => v.memberCode === m.code),
+              weekOffset
+            ),
+          }))
+        : null,
+    [noMember, teamVisits, todayKey, weekOffset]
+  );
+  const sideTopSpots = useMemo(
+    () => (noMember ? topVisitedSpots(teamVisits, 3) : topSpots),
+    [noMember, teamVisits, topSpots]
+  );
   const teamRegulars = useMemo(() => regularsByMember(teamVisits, todayKey), [teamVisits, todayKey]);
   /** 카드에 붙일 단골 문구: 내 단골이면 '단골', 다른 구성원 것도 있으면 이름을 덧붙인다 */
   const regularLabel = useCallback(
@@ -877,13 +933,21 @@ export default function LunchPickPage() {
   );
   /** 식당 탭 단골 칸: 나를 먼저, 그다음 다른 구성원 */
   const regularRows = useMemo(() => {
+    // 관리자 화면: 나 대신 구성원 모두
+    if (noMember) {
+      return TEAM_KPI_MEMBERS.map((m) => ({
+        code: m.code,
+        label: memberShortName(m.code),
+        regulars: teamRegulars.find((r) => r.memberCode === m.code)?.regulars || [],
+      }));
+    }
     const rows = [{ code: myMemberCode, label: '나', regulars }];
     for (const m of teamRegulars) {
       if (m.memberCode === myMemberCode) continue;
       rows.push({ code: m.memberCode, label: memberShortName(m.memberCode), regulars: m.regulars });
     }
     return rows;
-  }, [myMemberCode, regulars, teamRegulars]);
+  }, [noMember, myMemberCode, regulars, teamRegulars]);
 
   const spotsForPick = useMemo(
     () => spots.map((s) => enrichSpotWithPriceInfo(s)),
@@ -1428,10 +1492,11 @@ export default function LunchPickPage() {
             week={weekView}
             weekOffset={weekOffset}
             onWeekChange={setWeekOffset}
-            top={topSpots}
+            top={sideTopSpots}
             regulars={regulars}
             serverReady={serverReady || visitsStatus === 'loading'}
             noMember={noMember}
+            teamWeek={teamWeek}
             canEdit={serverReady}
             catalog={catalogSpots}
             busy={visitBusy}

@@ -1398,6 +1398,53 @@
   color: #fff;
 }
 
+.lunch-teamweek {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0.2rem;
+  table-layout: fixed;
+  font-size: 0.68rem;
+}
+
+.lunch-teamweek th {
+  font-weight: 600;
+  color: var(--lunch-muted);
+}
+
+.lunch-teamweek thead th.is-today {
+  color: var(--lunch-accent);
+  font-weight: 700;
+}
+
+.lunch-teamweek tbody th {
+  width: 2.4rem;
+  text-align: left;
+  color: var(--lunch-ink);
+}
+
+.lunch-teamweek td {
+  padding: 0.4rem 0.1rem;
+  border-radius: 6px;
+  background: #f3f4f6;
+  text-align: center;
+  font-weight: 600;
+  color: var(--lunch-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lunch-teamweek td.is-today {
+  background: var(--primary-glow);
+  color: var(--primary-focus);
+}
+
+.lunch-teamweek td.is-future {
+  background: transparent;
+  outline: 1px dashed var(--lunch-border);
+  color: var(--lunch-muted);
+}
+
 .lunch-week {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
