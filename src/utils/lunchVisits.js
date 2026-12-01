@@ -109,7 +109,9 @@ export function visitsFromLegacyHistory(history = {}, findSpot = () => undefined
     const spot = findSpot(spotId);
     const prev = byDay.get(day);
     if (prev && prev.at > at) continue;
-    byDay.set(day, { at, visit: { day, spotId, spotName: spot?.name || spotId, category: spot?.category || '' } });
+    // 이름만 적어 기록한 곳은 id 가 'manual:이름' 이라 이름만 보여준다.
+    const spotName = spot?.name || String(spotId).replace(/^manual:/, '');
+    byDay.set(day, { at, visit: { day, spotId, spotName, category: spot?.category || '' } });
   }
   return [...byDay.values()].map((x) => x.visit).sort((a, b) => (a.day < b.day ? 1 : -1));
 }

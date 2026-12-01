@@ -526,6 +526,7 @@ function LunchSidePanel({
   top,
   regulars = [],
   serverReady,
+  noMember = false,
   canEdit,
   catalog,
   busy,
@@ -637,7 +638,12 @@ function LunchSidePanel({
             onClose={() => setOpenKey(null)}
           />
         )}
-        {!serverReady && (
+        {noMember && (
+          <p className="lunch-side__hint">
+            관리자 화면에는 개인 점심 기록이 없어요. 위쪽 「구성원 A」 화면에서 기록하고 볼 수 있어요.
+          </p>
+        )}
+        {!serverReady && !noMember && (
           <p className="lunch-side__hint">서버 기록을 불러오지 못해 이 브라우저 기록으로 보여줘요.</p>
         )}
         {serverReady && anyEditable && !openDay && (
@@ -816,6 +822,8 @@ export default function LunchPickPage() {
   }, []);
 
   const serverReady = visitsStatus === 'ready';
+  /** 관리자 화면처럼 구성원이 없는 주소: 개인 기록이 없으니 브라우저 기록으로 대신하지도 않는다 */
+  const noMember = visitsStatus === 'no-member';
 
   /** 서버 기록 + 브라우저 기록을 합친 식당별 마지막 방문 (추천 제외용) */
   const mergedHistory = useMemo(
@@ -831,10 +839,10 @@ export default function LunchPickPage() {
   /** 화면에 보여줄 방문 기록: 서버 우선, 못 쓰면 브라우저 기록으로 근사 */
   const displayVisits = useMemo(() => {
     if (serverReady) return serverVisits;
-    if (visitsStatus === 'loading') return [];
+    if (visitsStatus === 'loading' || noMember) return [];
     const byId = new Map(catalogSpots.map((s) => [s.id, s]));
     return visitsFromLegacyHistory(history, (id) => byId.get(id));
-  }, [serverReady, visitsStatus, serverVisits, history, catalogSpots]);
+  }, [serverReady, noMember, visitsStatus, serverVisits, history, catalogSpots]);
 
   const todayVisit = useMemo(
     () => displayVisits.find((v) => v.day === todayKey) || null,
@@ -919,6 +927,10 @@ export default function LunchPickPage() {
 
   /** "여기 갈래요" — 서버에 오늘 점심으로 기록하고 브라우저에도 표시. 추천은 다시 뽑지 않는다. */
   const handleVisit = async (spot) => {
+    if (noMember) {
+      setRegisterToast('관리자 화면에서는 점심 기록을 남기지 않아요. 「구성원 A」 화면에서 기록해 주세요.');
+      return;
+    }
     markVisited(spot.id);
     if (!serverReady) {
       setRegisterToast(`「${spot.name}」을(를) 이 브라우저에 기록했어요. (서버 기록 사용 불가)`);
@@ -1419,6 +1431,7 @@ export default function LunchPickPage() {
             top={topSpots}
             regulars={regulars}
             serverReady={serverReady || visitsStatus === 'loading'}
+            noMember={noMember}
             canEdit={serverReady}
             catalog={catalogSpots}
             busy={visitBusy}
