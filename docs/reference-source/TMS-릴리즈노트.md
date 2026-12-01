@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-01
+
+### [업데이트] style(studio): 슬라이드 그림과 대본 칸 크게
+
+- style(studio): 슬라이드 그림과 대본 칸 크게
+- PR #324: https://github.com/cxr542/edu-team-tms/pull/324
+
 ## 2026-11-30
 
 ### [업데이트] style(lunch): 「이번 주로」 버튼 눈에 띄게
