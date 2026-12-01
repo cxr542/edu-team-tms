@@ -7,6 +7,11 @@
 
 ## 2026-12-01
 
+### [수정] fix(lunch): 관리자 화면에서 구성원 모두의 점심 보기
+
+- fix(lunch): 관리자 화면에서 구성원 모두의 점심 보기
+- PR #323: https://github.com/cxr542/edu-team-tms/pull/323
+
 ### [업데이트] style(studio): 슬라이드 그림과 대본 칸 크게
 
 - style(studio): 슬라이드 그림과 대본 칸 크게
