@@ -14,6 +14,10 @@ create table if not exists public.lunch_visits (
   unique (member_code, visited_on)
 );
 
+-- 메뉴명(예: 김치찌개). 식당 없이 메뉴만 적는 기록도 있어서 빈 값을 허용한다. 이미 만든 테이블에도 안전하게 더한다.
+alter table public.lunch_visits
+  add column if not exists menu text not null default '' check (char_length(menu) <= 60);
+
 create index if not exists lunch_visits_member_day_idx
   on public.lunch_visits (member_code, visited_on desc);
 

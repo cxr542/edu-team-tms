@@ -19,10 +19,10 @@ import { isAdminRouteReferer, memberCodeFromReferer } from './requestScope.js';
 export const LUNCH_VISITS_TABLE = 'lunch_visits';
 const DEFAULT_DAYS = 120;
 const MAX_DAYS = 400;
-const LIMITS = { spotId: 200, spotName: 120, category: 40 };
+const LIMITS = { spotId: 200, spotName: 120, category: 40, menu: 60 };
 const BACKFILL_DAYS = 6;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
-const COLUMNS = 'member_code, visited_on, spot_id, spot_name, category, updated_at';
+const COLUMNS = 'member_code, visited_on, spot_id, spot_name, category, menu, updated_at';
 
 function json(res, status, body) {
   res.statusCode = status;
@@ -63,6 +63,7 @@ function toVisit(row) {
     spotId: row.spot_id,
     spotName: row.spot_name,
     category: row.category || '',
+    menu: row.menu || '',
   };
 }
 
@@ -139,6 +140,7 @@ async function recordVisit(req, res, client, now) {
   const spotId = asText(body.spotId);
   const spotName = asText(body.spotName);
   const category = asText(body.category).slice(0, LIMITS.category);
+  const menu = asText(body.menu).slice(0, LIMITS.menu);
   if (!spotId || spotId.length > LIMITS.spotId) return fail(res, 400, 'invalid', 'spotId 가 올바르지 않습니다.');
   if (!spotName || spotName.length > LIMITS.spotName) {
     return fail(res, 400, 'invalid', 'spotName 이 올바르지 않습니다.');
@@ -146,7 +148,7 @@ async function recordVisit(req, res, client, now) {
 
   const day = resolveDay(body.day, now);
   if (!day) return fail(res, 400, 'invalid', `오늘부터 ${BACKFILL_DAYS}일 전까지만 기록할 수 있습니다.`);
-  const fields = { spot_id: spotId, spot_name: spotName, category, updated_at: now.toISOString() };
+  const fields = { spot_id: spotId, spot_name: spotName, category, menu, updated_at: now.toISOString() };
 
   const { data: existing, error: findError } = await client
     .from(LUNCH_VISITS_TABLE)
@@ -164,7 +166,7 @@ async function recordVisit(req, res, client, now) {
 
   return json(res, 200, {
     ok: true,
-    visit: { day, spotId, spotName, category },
+    visit: { day, spotId, spotName, category, menu },
   });
 }
 

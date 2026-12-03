@@ -1,6 +1,6 @@
 /**
  * 점심 방문 기록(서버 lunch_visits) 가공 — 이번 주 보기, 자주 간 곳.
- * @typedef {{ day: string, spotId: string, spotName: string, category?: string }} LunchVisit
+ * @typedef {{ day: string, spotId: string, spotName: string, category?: string, menu?: string }} LunchVisit
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -183,4 +183,15 @@ export function regularsByMember(teamVisits = [], todayKey) {
 /** 이 식당을 단골로 둔 구성원 코드 목록 */
 export function regularOwners(spot, byMember = []) {
   return byMember.filter((m) => isRegularSpot(spot, m.regulars)).map((m) => m.memberCode);
+}
+
+/** 칸에 보여줄 이름 — 메뉴를 먼저, 없으면 식당 이름 */
+export function visitLabel(visit) {
+  return visit?.menu || visit?.spotName || '';
+}
+
+/** 마우스를 올렸을 때 보이는 자세한 이름 — '메뉴 · 식당' */
+export function visitTitle(visit) {
+  if (!visit) return '';
+  return visit.menu && visit.menu !== visit.spotName ? `${visit.menu} · ${visit.spotName}` : visit.spotName;
 }
