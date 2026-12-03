@@ -646,6 +646,8 @@ function LunchSidePanel({
         <ol className="lunch-week">
           {week.map((d) => {
             const text = d.visit ? visitLabel(d.visit) : d.isToday ? '?' : '–';
+            // 메뉴를 적은 날은 식당 이름을 작게 덧붙인다
+            const place = d.visit?.menu && d.visit.menu !== d.visit.spotName ? d.visit.spotName : '';
             // 서버는 오늘~6일 전까지만 기록·삭제를 받는다. 그보다 앞 주는 보기만.
             const editable = canEdit && d.canBackfill;
             return (
@@ -664,11 +666,13 @@ function LunchSidePanel({
                     aria-expanded={openKey === d.key}
                     onClick={() => setOpenKey((k) => (k === d.key ? null : d.key))}
                   >
-                    {text}
+                    <span className="lunch-week__menu">{text}</span>
+                    {place && <small className="lunch-week__place">{place}</small>}
                   </button>
                 ) : (
                   <span className="lunch-week__spot" title={visitTitle(d.visit)}>
-                    {text}
+                    <span className="lunch-week__menu">{text}</span>
+                    {place && <small className="lunch-week__place">{place}</small>}
                   </span>
                 )}
               </li>
