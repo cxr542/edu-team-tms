@@ -666,12 +666,12 @@ function LunchSidePanel({
                     aria-expanded={openKey === d.key}
                     onClick={() => setOpenKey((k) => (k === d.key ? null : d.key))}
                   >
-                    {text}
+                    <span className="lunch-week__menu">{text}</span>
                     {place && <small className="lunch-week__place">{place}</small>}
                   </button>
                 ) : (
                   <span className="lunch-week__spot" title={visitTitle(d.visit)}>
-                    {text}
+                    <span className="lunch-week__menu">{text}</span>
                     {place && <small className="lunch-week__place">{place}</small>}
                   </span>
                 )}
