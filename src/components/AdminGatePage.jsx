@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Lock, ArrowLeft, HelpCircle } from 'lucide-react';
+import { Lock, ArrowLeft, HelpCircle, Eye, EyeOff } from 'lucide-react';
 import {
   isAdminGateConfigured,
   restoreAdminGateFromServer,
@@ -14,6 +14,7 @@ export default function AdminGatePage({ onUnlocked }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [hintOpen, setHintOpen] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const configured = isAdminGateConfigured();
   const [passwordHint, setPasswordHint] = useState('');
   const [restoring, setRestoring] = useState(true);
@@ -118,16 +119,28 @@ export default function AdminGatePage({ onUnlocked }) {
           <label className="admin-gate__label" htmlFor="admin-gate-password">
             접근 비밀번호
           </label>
-          <input
-            id="admin-gate-password"
-            type="password"
-            className="form-input admin-gate__input"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            disabled={!configured && !import.meta.env.DEV}
-            placeholder={configured ? '팀 관리용 비밀번호' : '환경 변수 설정 필요'}
-          />
+          <div className="admin-gate__field">
+            <input
+              id="admin-gate-password"
+              type={showPassword ? 'text' : 'password'}
+              className="form-input admin-gate__input"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              disabled={!configured && !import.meta.env.DEV}
+              placeholder={configured ? '팀 관리용 비밀번호' : '환경 변수 설정 필요'}
+            />
+            <button
+              type="button"
+              className="admin-gate__reveal"
+              aria-label={showPassword ? '비밀번호 숨기기' : '비밀번호 보기'}
+              aria-pressed={showPassword}
+              onClick={() => setShowPassword((v) => !v)}
+              disabled={!configured && !import.meta.env.DEV}
+            >
+              {showPassword ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
+            </button>
+          </div>
           {passwordHint && (
             <div className="admin-gate__hint-box">
               <button

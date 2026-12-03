@@ -1529,9 +1529,42 @@ h1, h2, h3, h4, h5, h6 {
   font-weight: 500;
 }
 
+.admin-gate__field {
+  position: relative;
+  margin-bottom: 0.75rem;
+}
+
 .admin-gate__input {
   width: 100%;
-  margin-bottom: 0.75rem;
+  margin-bottom: 0;
+  padding-right: 2.75rem;
+}
+
+.admin-gate__reveal {
+  position: absolute;
+  top: 50%;
+  right: 0.35rem;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.admin-gate__reveal:hover:not(:disabled) {
+  color: var(--text-primary, inherit);
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.admin-gate__reveal:focus-visible {
+  outline: 2px solid var(--color-primary, #1d3bff);
+  outline-offset: 1px;
 }
 
 .admin-gate__error {
