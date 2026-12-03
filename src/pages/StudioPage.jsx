@@ -106,9 +106,10 @@ export default function StudioPage() {
     return () => window.removeEventListener('beforeunload', handler);
   }, [warn]);
 
+  const reviewCurrent = review.current;
   useEffect(() => {
     setAskConfirmAll(false);
-  }, [review.current, stage]);
+  }, [reviewCurrent, stage]);
 
   const hasSlides = review.slides.length > 0;
   const slideNumber = review.slides[review.current]?.index ?? review.current + 1;
