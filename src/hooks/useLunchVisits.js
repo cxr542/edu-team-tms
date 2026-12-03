@@ -60,6 +60,7 @@ export function useLunchVisits() {
         spotId: spot.id,
         spotName: spot.name,
         category: spot.category || '',
+        menu: spot.menu || '',
         ...(day ? { day } : {}),
       });
       if (!r.ok) return r;

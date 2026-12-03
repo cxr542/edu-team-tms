@@ -164,3 +164,13 @@ describe('visitsFromLegacyHistory manual ids', () => {
     expect(out[0]).toMatchObject({ day: '2026-11-30', spotName: '버거킹' });
   });
 });
+
+describe('visitLabel / visitTitle', () => {
+  it('메뉴가 있으면 메뉴를 먼저, 없으면 식당 이름을 보여준다', async () => {
+    const { visitLabel, visitTitle } = await import('../src/utils/lunchVisits.js');
+    expect(visitLabel({ spotName: '버거킹', menu: '와퍼' })).toBe('와퍼');
+    expect(visitLabel({ spotName: '버거킹', menu: '' })).toBe('버거킹');
+    expect(visitTitle({ spotName: '버거킹', menu: '와퍼' })).toBe('와퍼 · 버거킹');
+    expect(visitTitle({ spotName: '김치찌개', menu: '김치찌개' })).toBe('김치찌개');
+  });
+});

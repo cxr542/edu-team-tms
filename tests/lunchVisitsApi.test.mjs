@@ -73,7 +73,7 @@ describe('/api/lunch-visits', () => {
     expect(res.body.memberCode).toBe('A');
     expect(res.body.today).toBe('2026-11-26');
     expect(res.body.visits.map((v) => v.day)).toEqual(['2026-11-25', '2026-11-24']);
-    expect(res.body.visits[0]).toEqual({ day: '2026-11-25', spotId: 's2', spotName: '칼국수', category: '한식' });
+    expect(res.body.visits[0]).toEqual({ day: '2026-11-25', spotId: 's2', spotName: '칼국수', category: '한식', menu: '' });
   });
 
   it('POST 는 오늘(KST) 기록을 만들고, 같은 날 다시 보내면 바꾼다', async () => {
@@ -81,10 +81,11 @@ describe('/api/lunch-visits', () => {
     const db = makeFakeSupabase(data);
     let res = await call(db, { method: 'POST', headers: member('wschoi'), body: { spotId: 's1', spotName: '백반마을', category: '한식', memberCode: 'A' } });
     expect(res.statusCode).toBe(200);
-    expect(res.body.visit).toEqual({ day: '2026-11-26', spotId: 's1', spotName: '백반마을', category: '한식' });
+    expect(res.body.visit).toEqual({ day: '2026-11-26', spotId: 's1', spotName: '백반마을', category: '한식', menu: '' });
 
-    res = await call(db, { method: 'POST', headers: member('wschoi'), body: { spotId: 's2', spotName: '순대국' } });
+    res = await call(db, { method: 'POST', headers: member('wschoi'), body: { spotId: 's2', spotName: '순대국', menu: '  순대국밥 ' } });
     expect(res.statusCode).toBe(200);
+    expect(res.body.visit.menu).toBe('순대국밥');
 
     const list = await call(db, { method: 'GET', headers: member('wschoi') });
     expect(list.body.visits).toHaveLength(1);

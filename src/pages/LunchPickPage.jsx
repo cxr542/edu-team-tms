@@ -60,7 +60,9 @@ import {
   regularOwners,
   regularsByMember,
   topVisitedSpots,
+  visitLabel,
   visitsFromLegacyHistory,
+  visitTitle,
 } from '../utils/lunchVisits';
 
 const REGULAR_RULE = `최근 ${REGULAR_DAYS}일 ${REGULAR_MIN_VISITS}회 이상`;
@@ -432,7 +434,8 @@ function AltMini({ spot, busy, regular = false, onChoose, onExclude }) {
 /** C안 오른쪽 — 이번 주 점심 · 자주 간 곳 */
 /** 이번 주 칸을 눌렀을 때 그 날 점심을 바로 고르는 작은 창 */
 function WeekDayPicker({ day, catalog, top, busy, onRecord, onClear, onClose }) {
-  const [query, setQuery] = useState('');
+  const [menu, setMenu] = useState(''); // 메뉴명(주): 예) 김치찌개
+  const [query, setQuery] = useState(''); // 식당(선택): 찾기·직접 입력
   const inputRef = useRef(null);
 
   useEffect(() => {
@@ -458,6 +461,15 @@ function WeekDayPicker({ day, catalog, top, busy, onRecord, onClear, onClose }) 
     return [...frequent, ...catalog.filter((s) => !seen.has(s.id))].slice(0, 6);
   }, [q, catalog, top]);
   const exact = q && catalog.some((s) => s.name.toLowerCase() === q);
+  const menuText = menu.trim();
+  const placeText = query.trim();
+  // 식당 칸에 적은 이름이 목록에 없을 때, 또는 메뉴만 적었을 때 직접 기록
+  const manualSpot = placeText && !exact
+    ? { id: `manual:${placeText}`, name: placeText, category: '', menu: menuText }
+    : menuText && !placeText
+      ? { id: `menu:${menuText}`, name: menuText, category: '', menu: menuText }
+      : null;
+  const manualLabel = menuText && placeText ? `${menuText} · ${placeText}` : menuText || placeText;
 
   const [, mm, dd] = day.key.split('-');
   return (
@@ -477,35 +489,40 @@ function WeekDayPicker({ day, catalog, top, busy, onRecord, onClear, onClose }) 
       </div>
       <input
         ref={inputRef}
+        type="text"
+        className="form-input lunch-daypick__menu"
+        value={menu}
+        maxLength={60}
+        onChange={(e) => setMenu(e.target.value)}
+        placeholder="메뉴 (예: 김치찌개)"
+        aria-label="메뉴"
+      />
+      <input
         type="search"
         className="form-input lunch-daypick__search"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder="식당 이름·종류로 찾기"
+        placeholder="식당 (선택) — 이름·종류로 찾기"
+        aria-label="식당"
       />
       <ul className="lunch-daypick__list">
         {options.map((s) => (
           <li key={s.id}>
-            <button type="button" disabled={busy} onClick={() => onRecord(s)}>
+            <button type="button" disabled={busy} onClick={() => onRecord({ ...s, menu: menuText })}>
               <span>{s.name}</span>
               {s.category && <small>{s.category}</small>}
             </button>
           </li>
         ))}
-        {q && !exact && (
+        {manualSpot && (
           <li>
-            <button
-              type="button"
-              className="is-manual"
-              disabled={busy}
-              onClick={() => onRecord({ id: `manual:${query.trim()}`, name: query.trim(), category: '' })}
-            >
+            <button type="button" className="is-manual" disabled={busy} onClick={() => onRecord(manualSpot)}>
               <Plus size={12} aria-hidden />
-              <span>「{query.trim()}」(으)로 기록</span>
+              <span>「{manualLabel}」(으)로 기록</span>
             </button>
           </li>
         )}
-        {!options.length && !q && <li className="lunch-daypick__empty">등록된 식당이 아직 없어요.</li>}
+        {!options.length && !q && !manualSpot && <li className="lunch-daypick__empty">등록된 식당이 아직 없어요.</li>}
       </ul>
       {day.visit && (
         <button type="button" className="lunch-link lunch-daypick__clear" disabled={busy} onClick={onClear}>
@@ -616,9 +633,9 @@ function LunchSidePanel({
                     <td
                       key={d.key}
                       className={`${d.isToday ? 'is-today' : ''}${d.isFuture ? ' is-future' : ''}`}
-                      title={d.visit?.spotName || ''}
+                      title={visitTitle(d.visit)}
                     >
-                      {d.visit ? d.visit.spotName : '–'}
+                      {d.visit ? visitLabel(d.visit) : '–'}
                     </td>
                   ))}
                 </tr>
@@ -628,7 +645,7 @@ function LunchSidePanel({
         ) : (
         <ol className="lunch-week">
           {week.map((d) => {
-            const text = d.visit ? d.visit.spotName : d.isToday ? '?' : '–';
+            const text = d.visit ? visitLabel(d.visit) : d.isToday ? '?' : '–';
             // 서버는 오늘~6일 전까지만 기록·삭제를 받는다. 그보다 앞 주는 보기만.
             const editable = canEdit && d.canBackfill;
             return (
@@ -643,14 +660,14 @@ function LunchSidePanel({
                   <button
                     type="button"
                     className="lunch-week__spot lunch-week__spot--btn"
-                    title={d.visit ? `${d.visit.spotName} — 눌러서 바꾸기` : '눌러서 이 날 점심 기록'}
+                    title={d.visit ? `${visitTitle(d.visit)} — 눌러서 바꾸기` : '눌러서 이 날 점심 기록'}
                     aria-expanded={openKey === d.key}
                     onClick={() => setOpenKey((k) => (k === d.key ? null : d.key))}
                   >
                     {text}
                   </button>
                 ) : (
-                  <span className="lunch-week__spot" title={d.visit?.spotName || ''}>
+                  <span className="lunch-week__spot" title={visitTitle(d.visit)}>
                     {text}
                   </span>
                 )}

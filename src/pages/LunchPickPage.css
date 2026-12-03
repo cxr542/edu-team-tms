@@ -1557,9 +1557,15 @@
   background: var(--lunch-cream);
 }
 
+.lunch-daypick__menu,
 .lunch-daypick__search {
   width: 100%;
   font-size: 0.8rem;
+}
+
+.lunch-daypick__menu {
+  margin-bottom: 0.35rem;
+  font-weight: 600;
 }
 
 .lunch-daypick__list {
