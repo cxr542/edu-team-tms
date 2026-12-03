@@ -14,7 +14,9 @@ import {
 import {
   initReview,
   editScript,
+  confirmAll,
   confirmAndNext,
+  unconfirmedCount,
   goTo,
   goPrev,
   confirmedCount,
@@ -65,6 +67,13 @@ export default function StudioPage() {
   const [jobId, setJobId] = useState('');
   const [job, setJob] = useState(null);
   const [review, setReview] = useState(EMPTY_REVIEW);
+  // true while the "전체 확인" question is on screen; any move to another slide or stage closes it
+  const [askConfirmAll, setAskConfirmAll] = useState(false);
+  const confirmAllBtnRef = useRef(null);
+  const closeConfirmAll = useCallback(() => {
+    setAskConfirmAll(false);
+    confirmAllBtnRef.current?.focus();
+  }, []);
   const [error, setError] = useState(null);
   const [slideImg, setSlideImg] = useState(null);
   const [downloading, setDownloading] = useState(false);
@@ -96,6 +105,11 @@ export default function StudioPage() {
     window.addEventListener('beforeunload', handler);
     return () => window.removeEventListener('beforeunload', handler);
   }, [warn]);
+
+  const reviewCurrent = review.current;
+  useEffect(() => {
+    setAskConfirmAll(false);
+  }, [reviewCurrent, stage]);
 
   const hasSlides = review.slides.length > 0;
   const slideNumber = review.slides[review.current]?.index ?? review.current + 1;
@@ -436,7 +450,50 @@ export default function StudioPage() {
             <button type="button" className="studio-primary" disabled={rendering} onClick={() => setReview((r) => confirmAndNext(r))}>
               확인, 다음
             </button>
+            <button
+              type="button"
+              className="studio-secondary"
+              ref={confirmAllBtnRef}
+              disabled={locked || unconfirmedCount(review) === 0}
+              aria-expanded={askConfirmAll}
+              onClick={() => setAskConfirmAll(true)}
+            >
+              전체 확인
+            </button>
           </div>
+          {askConfirmAll && !locked && unconfirmedCount(review) > 0 && (
+            <div
+              className="studio-banner studio-banner--warn"
+              role="group"
+              aria-label="전체 확인"
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  e.stopPropagation();
+                  closeConfirmAll();
+                }
+              }}
+            >
+              <p>
+                아직 확인하지 않은 {unconfirmedCount(review)}장을 모두 확인한 것으로 처리해요. 대본을 읽어 보지 않았다면 취소해 주세요.
+              </p>
+              <div className="studio-actions">
+                <button
+                  type="button"
+                  className="studio-primary"
+                  autoFocus
+                  onClick={() => {
+                    setReview((r) => confirmAll(r));
+                    setAskConfirmAll(false);
+                  }}
+                >
+                  모두 확인했어요
+                </button>
+                <button type="button" className="studio-secondary" onClick={closeConfirmAll}>
+                  취소
+                </button>
+              </div>
+            </div>
+          )}
 
           <div className="studio-render">
             <button type="button" className="studio-primary" disabled={!canRender(review) || locked} onClick={render}>

@@ -6,8 +6,10 @@ import {
   renderProgressLabel,
   isRetryableRenderFailure,
   renderRecoveryAction,
+  confirmAll,
   confirmAndNext,
   confirmedCount,
+  unconfirmedCount,
   editScript,
   goPrev,
   goTo,
@@ -169,5 +171,43 @@ describe('renderRecoveryAction', () => {
     expect(renderRecoveryAction('queued')).toBe('reset');
     expect(renderRecoveryAction('preparing')).toBe('reset');
     expect(renderRecoveryAction(undefined)).toBe('reset');
+  });
+});
+
+
+describe('confirmAll', () => {
+  it('confirms every remaining slide, keeps the current slide and the edits', () => {
+    let s = initReview(slides);
+    s = editScript(s, 1, '고친 대본');
+    s = confirmAndNext(s); // slide 1 confirmed, now on slide 2
+    const all = confirmAll(s);
+    expect(all.confirmed).toEqual([true, true, true]);
+    expect(canRender(all)).toBe(true);
+    expect(all.current).toBe(s.current);
+    expect(all.scripts).toEqual(s.scripts);
+    expect(all.edited).toBe(true);
+  });
+
+  it('counts the slides still waiting for confirmation', () => {
+    let s = initReview(slides);
+    expect(unconfirmedCount(s)).toBe(3);
+    s = confirmAndNext(s);
+    expect(unconfirmedCount(s)).toBe(2);
+    expect(unconfirmedCount(confirmAll(s))).toBe(0);
+  });
+
+  it('is a no-op for an empty deck, so the render gate stays closed', () => {
+    const empty = initReview([]);
+    const out = confirmAll(empty);
+    expect(canRender(out)).toBe(false);
+    expect(out.confirmed).toEqual([]);
+    expect(unconfirmedCount(out)).toBe(0);
+  });
+
+  it('does not mutate its input', () => {
+    const s = initReview(slides);
+    const before = JSON.stringify(s);
+    confirmAll(s);
+    expect(JSON.stringify(s)).toBe(before);
   });
 });

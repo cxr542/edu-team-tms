@@ -44,6 +44,18 @@ export function confirmAndNext(state) {
   return { ...state, confirmed, current };
 }
 
+// Confirm every slide at once (for long decks). The current slide and all edits stay as they are.
+export function confirmAll(state) {
+  if (state.confirmed.length === 0) {
+    return { ...state };
+  }
+  return { ...state, confirmed: state.confirmed.map(() => true) };
+}
+
+export function unconfirmedCount(state) {
+  return state.confirmed.filter((c) => !c).length;
+}
+
 export function goTo(state, i) {
   const max = Math.max(0, state.confirmed.length - 1);
   const current = Math.max(0, Math.min(i, max));
