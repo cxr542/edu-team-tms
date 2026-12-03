@@ -9,6 +9,7 @@
 .studio-banner { margin-bottom: 1rem; padding: 0.85rem 1rem; border-radius: 0.5rem; font-size: 0.9rem; line-height: 1.45; }
 .studio-banner p { margin: 0; }
 .studio-banner--error { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+.studio-banner--warn { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; margin: 0.75rem 0 0; }
 .studio-banner .studio-actions { margin-top: 0.5rem; }
 .studio-upload { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.6rem 1rem; border: 1px dashed var(--project-border, #cbd5e1); border-radius: 0.4rem; cursor: pointer; font-size: 0.9rem; }
 .studio-status { display: flex; align-items: center; gap: 0.4rem; margin: 0 0 0.5rem; font-size: 0.9rem; }
