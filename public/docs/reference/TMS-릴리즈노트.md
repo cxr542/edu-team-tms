@@ -7,6 +7,11 @@
 
 ## 2026-12-03
 
+### [신규] feat(admin): 관리자 비밀번호 보기/숨기기 토글
+
+- feat(admin): 관리자 비밀번호 보기/숨기기 토글
+- PR #326: https://github.com/cxr542/edu-team-tms/pull/326
+
 ### [수정] fix(a11y): restore focus rings, text contrast and dialog keyboard support
 
 - fix(a11y): restore focus rings, text contrast and dialog keyboard support
