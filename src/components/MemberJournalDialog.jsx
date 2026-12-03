@@ -1,14 +1,8 @@
-import React, { useEffect } from 'react';
+import React from 'react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 
 export default function MemberJournalDialog({ open, onClose, title, titleId, children, wide = false }) {
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  const dialogRef = useDialogA11y({ open: open, onClose });
 
   if (!open) return null;
 
@@ -16,7 +10,7 @@ export default function MemberJournalDialog({ open, onClose, title, titleId, chi
     <div className="journal-prefs-overlay" role="presentation" onClick={onClose}>
       <div
         className={`journal-prefs-modal${wide ? ' journal-prefs-modal--wide' : ''}`}
-        role="dialog"
+        role="dialog" ref={dialogRef}
         aria-labelledby={titleId}
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}

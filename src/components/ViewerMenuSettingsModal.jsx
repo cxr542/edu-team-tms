@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import { Eye, X } from 'lucide-react';
 import { VIEWER_MENU_OPTIONS } from '../constants/viewerMenu';
 
@@ -26,6 +27,8 @@ export default function ViewerMenuSettingsModal({
     if (isOpen) setDraft(visibility);
   }, [isOpen, visibility]);
 
+  const dialogRef = useDialogA11y({ open: isOpen, onClose });
+
   if (!isOpen) return null;
 
   const handleSubmit = (e) => {
@@ -40,7 +43,7 @@ export default function ViewerMenuSettingsModal({
         className="modal-content"
         style={{ maxWidth: 480 }}
         onClick={(e) => e.stopPropagation()}
-        role="dialog"
+        role="dialog" aria-modal="true" ref={dialogRef}
         aria-labelledby="viewer-menu-title"
       >
         <div className="modal-header-row">

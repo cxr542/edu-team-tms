@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 
 /**
  * 월간 일지 AI 요약 미리보기 모달 — 편집 후 「등록」하면 자체평가 근거에 추가된다.
@@ -18,15 +19,12 @@ export default function CompetencyAiSummaryModal({
     if (!open) return undefined;
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    const onKey = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
     return () => {
       document.body.style.overflow = prev;
-      window.removeEventListener('keydown', onKey);
     };
-  }, [open, onClose]);
+  }, [open]);
+
+  const dialogRef = useDialogA11y({ open: open, onClose });
 
   if (!open) return null;
 
@@ -37,7 +35,7 @@ export default function CompetencyAiSummaryModal({
       <div className="competency-ai-overlay" onClick={onClose} aria-hidden="true" />
       <div
         className="competency-ai-modal"
-        role="dialog"
+        role="dialog" ref={dialogRef}
         aria-modal="true"
         aria-label={`${monthLabel} 월간 일지 AI 요약`}
       >

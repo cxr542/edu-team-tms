@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useCallback } from 'react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import { 
   Trello, Plus, Search, Filter, Clock, User, 
   Tag, Trash2, Edit3, ArrowLeft, ArrowRight, CheckCircle2 
@@ -60,6 +61,7 @@ export default function KanbanPage() {
   
   // Modal state
   const [modalOpen, setModalOpen] = useState(false);
+  const taskDialogRef = useDialogA11y({ open: modalOpen, onClose: () => setModalOpen(false) });
   const [activeTask, setActiveTask] = useState(null); // null means creating new
   const [modalTitle, setModalTitle] = useState('');
   const [modalAssignee, setModalAssignee] = useState('unassigned');
@@ -471,8 +473,15 @@ export default function KanbanPage() {
       {/* Add / Edit Task Modal */}
       {modalOpen && (
         <div className="kanban-modal-overlay" onClick={() => setModalOpen(false)}>
-          <div className="kanban-modal" onClick={(e) => e.stopPropagation()}>
-            <h3>{activeTask ? (isModalEditable ? '업무 카드 수정' : '업무 카드 상세보기') : '신규 업무 카드 생성'}</h3>
+          <div
+            className="kanban-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="kanban-task-modal-title"
+            ref={taskDialogRef}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 id="kanban-task-modal-title">{activeTask ? (isModalEditable ? '업무 카드 수정' : '업무 카드 상세보기') : '신규 업무 카드 생성'}</h3>
             
             <div className="form-group">
               <label>업무명</label>

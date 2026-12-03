@@ -1519,6 +1519,12 @@
   outline: none;
 }
 
+/* 열린 상태에서도 키보드 포커스는 보인다(위 규칙이 :focus-visible보다 우선해서 링을 지우던 문제) */
+.lunch-week__day.is-open .lunch-week__spot--btn:focus-visible {
+  outline: 2px solid var(--primary-focus);
+  outline-offset: 2px;
+}
+
 .lunch-daypick {
   margin-top: 0.6rem;
   padding: 0.65rem;

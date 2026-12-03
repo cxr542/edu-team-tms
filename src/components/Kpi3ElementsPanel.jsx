@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import { uiTooltip } from '../utils/uiTooltip';
 import AutoGrowTextarea from './AutoGrowTextarea';
 import { useQuarterAutoSync } from '../hooks/useQuarterAutoSync';
@@ -124,6 +125,7 @@ export default function Kpi3ElementsPanel({
 }) {
   const [dmWeightDraft, setDmWeightDraft] = useState(() => readDmWeightDraft({}));
   const [dmWeightApplyModal, setDmWeightApplyModal] = useState(null);
+  const dmWeightDialogRef = useDialogA11y({ open: Boolean(dmWeightApplyModal), onClose: () => setDmWeightApplyModal(null) });
   const locked = quarterRec.quarter.locked;
   const readOnly = journal.kpiOperationalReadOnly || !canEdit;
   const canEditDmDetail = showManagerTabs || allowMemberDmEdit;
@@ -1141,7 +1143,7 @@ export default function Kpi3ElementsPanel({
           aria-labelledby="kpi3-dm-weight-modal-title"
           onClick={() => setDmWeightApplyModal(null)}
         >
-          <div className="team-kpi-modal" onClick={(e) => e.stopPropagation()}>
+          <div className="team-kpi-modal" ref={dmWeightDialogRef} onClick={(e) => e.stopPropagation()}>
             <h3 id="kpi3-dm-weight-modal-title">{dmWeightApplyModal.title}</h3>
             <p className="team-kpi-hint" style={{ marginTop: '0.5rem' }}>
               {dmWeightApplyModal.body}

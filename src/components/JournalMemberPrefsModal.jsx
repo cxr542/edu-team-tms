@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import { JOURNAL_CATS } from '../constants/journalCategories';
 import {
   buildWeekColumnTemplateFromCategories,
@@ -23,6 +24,8 @@ export default function JournalMemberPrefsModal({
   }, [open, prefs]);
 
   const preview = useMemo(() => resolveMemberCategories(draft), [draft]);
+
+  const dialogRef = useDialogA11y({ open: open, onClose });
 
   if (!open) return null;
 
@@ -70,7 +73,7 @@ export default function JournalMemberPrefsModal({
     <div className="journal-prefs-overlay" role="presentation" onClick={onClose}>
       <div
         className="journal-prefs-modal"
-        role="dialog"
+        role="dialog" ref={dialogRef}
         aria-labelledby="journal-prefs-title"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}

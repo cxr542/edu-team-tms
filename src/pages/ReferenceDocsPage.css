@@ -594,6 +594,11 @@
   outline: none;
 }
 
+.ref-docs-search:focus-within {
+  outline: 2px solid var(--okd-blue);
+  outline-offset: 2px;
+}
+
 /* —— Right TOC rail —— */
 .ref-docs-toc-rail {
   border-left: 1px solid var(--okd-grey-200);

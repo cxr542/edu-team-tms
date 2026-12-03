@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import {
   ArrowRightLeft,
   ChevronDown,
@@ -294,6 +295,9 @@ export default function WeeklyJournalPage({ readOnly = false }) {
   const [storageComparison, setStorageComparison] = useState(null);
   
   const [aiSummaryModalOpen, setAiSummaryModalOpen] = useState(false);
+  const aiSummaryDialogRef = useDialogA11y({ open: aiSummaryModalOpen, onClose: () => setAiSummaryModalOpen(false) });
+  const memoDialogRef = useDialogA11y({ open: memoOpen, onClose: () => closeTaskMemo() });
+  const shareChoiceDialogRef = useDialogA11y({ open: shareImportChoiceOpen, onClose: () => setShareImportChoiceOpen(false) });
   const [isGeneratingAi, setIsGeneratingAi] = useState(false);
   const [aiSummaryText, setAiSummaryText] = useState('');
 
@@ -1243,9 +1247,9 @@ export default function WeeklyJournalPage({ readOnly = false }) {
 
     if (!inMonth) {
       return (
-        <td key={key} className="journal-day-cell" style={{ opacity: 0.35 }}>
+        <td key={key} className="journal-day-cell is-out-of-month">
           <div>{label}</div>
-          <span style={{ color: 'var(--text-muted)' }}>—</span>
+          <span aria-hidden="true">—</span>
         </td>
       );
     }
@@ -2293,7 +2297,7 @@ export default function WeeklyJournalPage({ readOnly = false }) {
                         <th key={name} className="col-day">
                           {name}
                           <br />
-                          <small style={{ fontWeight: 400, opacity: 0.7 }}>
+                          <small style={{ fontWeight: 400 }}>
                             {week.days[i].getMonth() + 1}/{week.days[i].getDate()}
                           </small>
                         </th>
@@ -2403,7 +2407,7 @@ export default function WeeklyJournalPage({ readOnly = false }) {
       <div className={`journal-panel-overlay${panelOpen || addOpen || copyOpen || moveOpen || leaveOpen || memoOpen ? ' open' : ''}`} onClick={closeAll} role="presentation" />
 
       {memoOpen && memoTask && (
-        <div className="modal-content journal-task-memo-modal" role="dialog" aria-modal="true" aria-labelledby="journal-task-memo-title">
+        <div className="modal-content journal-task-memo-modal" role="dialog" aria-modal="true" aria-labelledby="journal-task-memo-title" ref={memoDialogRef}>
           <div className="modal-header">
             <h3 id="journal-task-memo-title">업무 메모</h3>
             <button type="button" className="modal-close" onClick={closeTaskMemo} aria-label="닫기">
@@ -2904,6 +2908,7 @@ export default function WeeklyJournalPage({ readOnly = false }) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="journal-share-choice-title"
+            ref={shareChoiceDialogRef}
             onClick={(e) => e.stopPropagation()}
           >
             <header className="modal-card__header">
@@ -2982,6 +2987,7 @@ export default function WeeklyJournalPage({ readOnly = false }) {
         role="dialog"
         aria-modal="true"
         aria-label="월간 일지 AI 요약"
+        ref={aiSummaryDialogRef}
       >
         <h3 className="journal-ai-title">🤖 월간 일지 AI 요약</h3>
         <div className="journal-ai-body">

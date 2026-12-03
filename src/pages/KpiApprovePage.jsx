@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import AutoGrowTextarea from '../components/AutoGrowTextarea';
 import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import AppModuleLink from '../components/AppModuleLink';
@@ -39,6 +40,7 @@ export default function KpiApprovePage({ readOnly = false }) {
   } = journal;
   const [toast, setToast] = useState('');
   const [rejecting, setRejecting] = useState(null);
+  const rejectDialogRef = useDialogA11y({ open: Boolean(rejecting), onClose: () => setRejecting(null) });
   const [rejectReason, setRejectReason] = useState('');
   const [pendingState, setPendingState] = useState({ status: 'loading', items: [] });
   // 승인·반려 후 서버 반영이 끝나면 목록을 다시 읽는다
@@ -326,9 +328,9 @@ export default function KpiApprovePage({ readOnly = false }) {
       )}
 
       {rejecting && (
-        <div className="team-kpi-modal-backdrop" role="dialog" aria-modal="true">
-          <div className="team-kpi-modal">
-            <h3>반려 사유</h3>
+        <div className="team-kpi-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="kpi-reject-title">
+          <div className="team-kpi-modal" ref={rejectDialogRef}>
+            <h3 id="kpi-reject-title">반려 사유</h3>
             <p className="muted">{rejecting.label}</p>
             <AutoGrowTextarea
               className="form-input"
