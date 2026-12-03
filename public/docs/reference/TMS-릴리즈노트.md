@@ -7,6 +7,11 @@
 
 ## 2026-12-03
 
+### [수정] fix(lunch): 이번 주 점심 메뉴 이름이 잘리지 않게
+
+- fix(lunch): 이번 주 점심 메뉴 이름이 잘리지 않게
+- PR #329: https://github.com/cxr542/edu-team-tms/pull/329
+
 ### [신규] feat(lunch): 점심 기록은 메뉴 먼저, 식당은 선택
 
 - feat(lunch): 점심 기록은 메뉴 먼저, 식당은 선택
