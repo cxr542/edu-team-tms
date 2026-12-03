@@ -69,6 +69,11 @@ export default function StudioPage() {
   const [review, setReview] = useState(EMPTY_REVIEW);
   // true while the "전체 확인" question is on screen; any move to another slide or stage closes it
   const [askConfirmAll, setAskConfirmAll] = useState(false);
+  const confirmAllBtnRef = useRef(null);
+  const closeConfirmAll = useCallback(() => {
+    setAskConfirmAll(false);
+    confirmAllBtnRef.current?.focus();
+  }, []);
   const [error, setError] = useState(null);
   const [slideImg, setSlideImg] = useState(null);
   const [downloading, setDownloading] = useState(false);
@@ -447,6 +452,7 @@ export default function StudioPage() {
             <button
               type="button"
               className="studio-secondary"
+              ref={confirmAllBtnRef}
               disabled={locked || unconfirmedCount(review) === 0}
               aria-expanded={askConfirmAll}
               onClick={() => setAskConfirmAll(true)}
@@ -455,7 +461,17 @@ export default function StudioPage() {
             </button>
           </div>
           {askConfirmAll && !locked && unconfirmedCount(review) > 0 && (
-            <div className="studio-banner studio-banner--warn" role="alertdialog" aria-label="전체 확인">
+            <div
+              className="studio-banner studio-banner--warn"
+              role="group"
+              aria-label="전체 확인"
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  e.stopPropagation();
+                  closeConfirmAll();
+                }
+              }}
+            >
               <p>
                 아직 확인하지 않은 {unconfirmedCount(review)}장을 모두 확인한 것으로 처리해요. 대본을 읽어 보지 않았다면 취소해 주세요.
               </p>
@@ -471,7 +487,7 @@ export default function StudioPage() {
                 >
                   모두 확인했어요
                 </button>
-                <button type="button" className="studio-secondary" onClick={() => setAskConfirmAll(false)}>
+                <button type="button" className="studio-secondary" onClick={closeConfirmAll}>
                   취소
                 </button>
               </div>
