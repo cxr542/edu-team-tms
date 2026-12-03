@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import { X, Smartphone, Copy, Check, ExternalLink } from 'lucide-react';
 import { TMS_VIEW_URL, TMS_EDIT_URL } from '../constants/appUrls';
 import { IPHONE_HOME_SCREEN_MEMO } from '../constants/mobileHomeMemo';
@@ -49,10 +50,12 @@ export default function MobileHomeGuideModal({ isOpen, onClose, isViewer }) {
     }
   };
 
+  const dialogRef = useDialogA11y({ open: isOpen, onClose });
+
   if (!isOpen) return null;
 
   return (
-    <div className="modal-overlay active" role="dialog" aria-labelledby="mobile-guide-title">
+    <div className="modal-overlay active" role="dialog" aria-modal="true" ref={dialogRef} aria-labelledby="mobile-guide-title">
       <div className="modal-content mobile-guide-modal">
         <div className="modal-header">
           <h3 id="mobile-guide-title">

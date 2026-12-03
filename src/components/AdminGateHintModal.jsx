@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import { KeyRound, X } from 'lucide-react';
 import {
   ADMIN_GATE_HINT_MAX_LENGTH,
@@ -28,6 +29,8 @@ export default function AdminGateHintModal({ isOpen, onClose }) {
     };
   }, [isOpen]);
 
+  const dialogRef = useDialogA11y({ open: isOpen, onClose });
+
   if (!isOpen) return null;
 
   const handleSubmit = async (e) => {
@@ -50,7 +53,7 @@ export default function AdminGateHintModal({ isOpen, onClose }) {
         className="modal-content"
         style={{ maxWidth: 480 }}
         onClick={(e) => e.stopPropagation()}
-        role="dialog"
+        role="dialog" aria-modal="true" ref={dialogRef}
         aria-labelledby="admin-gate-hint-title"
       >
         <div className="modal-header-row">

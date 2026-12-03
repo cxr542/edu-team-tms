@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import { ChevronDown, ChevronUp, ChevronsDown, ChevronsUp, X } from 'lucide-react';
 import { NAV_LABEL_IDS } from '../constants/navLabels';
 import { describeSharedStatus } from '../utils/navLabelsSharedStatus';
@@ -34,6 +35,8 @@ export default function NavLabelsModal({
   useEffect(() => {
     if (isOpen) setDraft(labels);
   }, [isOpen, labels]);
+
+  const dialogRef = useDialogA11y({ open: isOpen, onClose });
 
   if (!isOpen) return null;
 
@@ -146,7 +149,7 @@ export default function NavLabelsModal({
         className="modal-content"
         style={{ maxWidth: 460, maxHeight: '88vh', overflowY: 'auto' }}
         onClick={(e) => e.stopPropagation()}
-        role="dialog"
+        role="dialog" aria-modal="true" ref={dialogRef}
         aria-labelledby="nav-labels-title"
       >
         <div className="modal-header-row">

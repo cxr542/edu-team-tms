@@ -79,7 +79,7 @@
 }
 
 .pv-eyebrow--point {
-  color: var(--ok-point-orange); /* 포인트색은 관리자 표시 한 곳에만 */
+  color: #c2410c; /* 포인트색은 관리자 표시 한 곳에만 */
 }
 
 .pv-title {

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import {
   BookMarked,
   Check,
@@ -75,6 +76,7 @@ export default function GlossaryPage({
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedTag, setSelectedTag] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
+  const termDialogRef = useDialogA11y({ open: modalOpen, onClose: () => setModalOpen(false) });
   const [editingTerm, setEditingTerm] = useState(null);
   const [toastMsg, setToastMsg] = useState('');
 
@@ -631,9 +633,11 @@ export default function GlossaryPage({
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
+            aria-labelledby="glossary-term-modal-title"
+            ref={termDialogRef}
           >
             <div className="glossary-modal-header">
-              <h3>{editingTerm ? '용어 수정' : '새 용어 등록'}</h3>
+              <h3 id="glossary-term-modal-title">{editingTerm ? '용어 수정' : '새 용어 등록'}</h3>
               <button
                 type="button"
                 className="glossary-modal-close"

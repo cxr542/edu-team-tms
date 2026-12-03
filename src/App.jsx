@@ -1128,7 +1128,7 @@ export default function App() {
           >
             <AlertCircle size={18} style={{ color: '#f04438' }} />
             <div className="custom-alert-content">
-              <h4 style={{ color: '#fca5a5' }}>장부 snapshot을 불러오지 못했습니다</h4>
+              <h4 style={{ color: 'var(--color-danger)' }}>장부 snapshot을 불러오지 못했습니다</h4>
               <p style={{ fontSize: '0.85rem' }}>{error}</p>
               <button
                 type="button"
@@ -1156,7 +1156,7 @@ export default function App() {
           >
             <AlertCircle size={18} style={{ color: '#f04438' }} />
             <div className="custom-alert-content">
-              <h4 style={{ color: '#fca5a5' }}>서버 장부를 불러오지 못했습니다</h4>
+              <h4 style={{ color: 'var(--color-danger)' }}>서버 장부를 불러오지 못했습니다</h4>
               <p style={{ fontSize: '0.85rem' }}>
                 {serverData.error} 저장은 막혀 있습니다.{' '}
                 <button type="button" className="btn btn-secondary" onClick={() => serverData.reload()}>

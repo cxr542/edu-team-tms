@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import {
   Check,
   ChevronDown,
@@ -838,6 +839,7 @@ export default function LunchPickPage() {
   const [registerToast, setRegisterToast] = useState('');
 
   const [editingSpot, setEditingSpot] = useState(null);
+  const editDrawerRef = useDialogA11y({ open: Boolean(editingSpot), onClose: () => setEditingSpot(null) });
   const [showMoreFilters, setShowMoreFilters] = useState(false);
   const [visitBusy, setVisitBusy] = useState(false);
 
@@ -1646,6 +1648,7 @@ export default function LunchPickPage() {
             role="dialog"
             aria-modal="true"
             aria-label="식당 수정"
+            ref={editDrawerRef}
             onClick={(e) => e.stopPropagation()}
           >
             <header className="lunch-edit-drawer__header">

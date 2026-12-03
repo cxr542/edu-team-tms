@@ -260,7 +260,7 @@
 }
 
 .glossary-meta-badge--supabase {
-  color: #059669;
+  color: #047857;
   border-color: rgba(5, 150, 105, 0.3);
   background: #ecfdf5;
 }
@@ -361,7 +361,7 @@
   left: 1rem;
   top: 50%;
   transform: translateY(-50%);
-  color: #9ca3af;
+  color: #6b7280;
   pointer-events: none;
 }
 
@@ -391,7 +391,7 @@
   transform: translateY(-50%);
   background: transparent;
   border: none;
-  color: #9ca3af;
+  color: #6b7280;
   cursor: pointer;
   padding: 0;
   display: flex;
@@ -642,7 +642,7 @@
 }
 
 .glossary-detail__slug-label {
-  color: #9ca3af;
+  color: #6b7280;
 }
 
 .glossary-detail__slug {
@@ -810,7 +810,7 @@
   border-top: 1px solid #f3f4f6;
   padding-top: 1.25rem;
   font-size: 0.775rem;
-  color: #9ca3af;
+  color: #6b7280;
 }
 
 .glossary-detail__placeholder {
@@ -820,7 +820,7 @@
   justify-content: center;
   height: 100%;
   min-height: 380px;
-  color: #9ca3af;
+  color: #6b7280;
   gap: 0.85rem;
 }
 
@@ -869,7 +869,7 @@
 .glossary-modal-close {
   background: transparent;
   border: none;
-  color: #9ca3af;
+  color: #6b7280;
   cursor: pointer;
   display: flex;
   padding: 0.35rem;

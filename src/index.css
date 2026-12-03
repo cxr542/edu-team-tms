@@ -34,13 +34,14 @@
   --primary-glow: rgba(31, 61, 255, 0.12);
   --secondary: var(--primary);
   --secondary-glow: rgba(31, 61, 255, 0.08);
-  --accent: #e05500;
+  /* 글자로도 쓰이는 상태 색: 흰 배경과 옅은 틴트 배경 모두에서 4.5:1 이상 */
+  --accent: #b84300;
 
-  --color-success: #248a3d;
+  --color-success: #1a6e2f;
   --color-success-bg: rgba(36, 138, 61, 0.1);
-  --color-warning: #e05500;
+  --color-warning: #b84300;
   --color-warning-bg: rgba(247, 98, 5, 0.1);
-  --color-danger: #d92d20;
+  --color-danger: #b42318;
   --color-danger-bg: rgba(217, 45, 32, 0.08);
   --color-info: var(--primary);
   --color-info-bg: var(--primary-glow);
@@ -458,6 +459,12 @@ h1, h2, h3, h4, h5, h6 {
   transition: transform var(--transition-fast), background-color var(--transition-fast), border-color var(--transition-fast);
   border: 1px solid transparent;
   outline: none;
+}
+
+/* 키보드 포커스: 모든 .btn 변형(secondary·ghost·danger 등)에 같은 링을 보인다 */
+.btn:focus-visible {
+  outline: 2px solid var(--primary-focus);
+  outline-offset: 2px;
 }
 
 .btn:active {

@@ -127,6 +127,12 @@
   border-color: var(--primary);
 }
 
+.kanban-search input:focus-visible,
+.kanban-filter select:focus-visible {
+  outline: 2px solid var(--primary-focus);
+  outline-offset: 1px;
+}
+
 .kanban-filter {
   position: relative;
   display: flex;
