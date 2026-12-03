@@ -7,6 +7,11 @@
 
 ## 2026-12-03
 
+### [신규] feat(studio): 대본 확인에 전체 확인 버튼 추가
+
+- feat(studio): 대본 확인에 전체 확인 버튼 추가
+- PR #327: https://github.com/cxr542/edu-team-tms/pull/327
+
 ### [수정] fix(lunch): 이번 주 점심 메뉴 이름이 잘리지 않게
 
 - fix(lunch): 이번 주 점심 메뉴 이름이 잘리지 않게
