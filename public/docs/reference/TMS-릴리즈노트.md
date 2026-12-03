@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-03
+
+### [수정] fix(a11y): restore focus rings, text contrast and dialog keyboard support
+
+- fix(a11y): restore focus rings, text contrast and dialog keyboard support
+- PR #325: https://github.com/cxr542/edu-team-tms/pull/325
+
 ## 2026-12-01
 
 ### [수정] fix(lunch): 관리자 화면에서 구성원 모두의 점심 보기
