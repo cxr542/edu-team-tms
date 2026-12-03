@@ -1485,6 +1485,14 @@
   overflow-wrap: anywhere;
 }
 
+.lunch-week__place {
+  display: block;
+  margin-top: 0.1rem;
+  font-size: 0.68rem;
+  font-weight: 400;
+  opacity: 0.7;
+}
+
 .lunch-week__day.is-today .lunch-week__label {
   color: var(--lunch-accent);
   font-weight: 700;
