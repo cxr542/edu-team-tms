@@ -7,6 +7,11 @@
 
 ## 2026-12-03
 
+### [신규] feat(lunch): 점심 기록은 메뉴 먼저, 식당은 선택
+
+- feat(lunch): 점심 기록은 메뉴 먼저, 식당은 선택
+- PR #328: https://github.com/cxr542/edu-team-tms/pull/328
+
 ### [신규] feat(admin): 관리자 비밀번호 보기/숨기기 토글
 
 - feat(admin): 관리자 비밀번호 보기/숨기기 토글
