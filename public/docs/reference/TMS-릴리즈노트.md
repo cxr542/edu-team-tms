@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-04
+
+### [신규] feat(studio): 영상 서버가 멈춘 장 번호 보여주기
+
+- feat(studio): 영상 서버가 멈춘 장 번호 보여주기
+- PR #330: https://github.com/cxr542/edu-team-tms/pull/330
+
 ## 2026-12-03
 
 ### [신규] feat(studio): 대본 확인에 전체 확인 버튼 추가
