@@ -277,6 +277,13 @@ describe('pollLectureJob', () => {
     ).rejects.toMatchObject({ code: 'connection' });
   });
 
+  it('carries error_slide from a failed job into the error', async () => {
+    const s = sessionWith([{ status: 'failed', error_code: 'tts_failed', error_slide: 4 }]);
+    await expect(
+      pollLectureJob(s, 'j', { until: () => false, sleep: async () => {} }),
+    ).rejects.toMatchObject({ code: 'job_failed', detail: 'tts_failed', slide: 4 });
+  });
+
   it('stops polling on failed with job_failed and error code', async () => {
     const s = sessionWith([{ status: 'preparing' }, { status: 'failed', error_code: 'script_failed' }]);
     const p = pollLectureJob(s, 'j', { until: (j) => j.status === 'scripts_ready', sleep: async () => {} });
@@ -284,6 +291,22 @@ describe('pollLectureJob', () => {
     expect(studioErrorMessage(new StudioError('job_failed', 'script_failed'))).toBe(
       '영상 서버에서 처리하다 멈췄어요. (오류 코드: script_failed) 잠시 뒤 처음부터 다시 해 주세요.',
     );
+  });
+});
+
+describe('failed slide number', () => {
+  it('names the slide in the message when it is known', () => {
+    expect(studioErrorMessage(new StudioError('job_failed', 'tts_failed', 4))).toBe(
+      '영상 서버가 4장에서 멈췄어요. (오류 코드: tts_failed) 잠시 뒤 처음부터 다시 해 주세요.',
+    );
+  });
+
+  it('keeps the old text without a usable slide number', () => {
+    const old = '영상 서버에서 처리하다 멈췄어요. (오류 코드: render_failed) 잠시 뒤 처음부터 다시 해 주세요.';
+    expect(studioErrorMessage(new StudioError('job_failed', 'render_failed'))).toBe(old);
+    expect(studioErrorMessage(new StudioError('job_failed', 'render_failed', null))).toBe(old);
+    expect(studioErrorMessage(new StudioError('job_failed', 'render_failed', 0))).toBe(old);
+    expect(studioErrorMessage(new StudioError('job_failed', 'render_failed', 'x'))).toBe(old);
   });
 });
 

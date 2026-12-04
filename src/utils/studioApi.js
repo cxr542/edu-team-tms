@@ -14,12 +14,14 @@ export class StudioError extends Error {
   /**
    * @param {'session_expired'|'job_missing'|'job_failed'|'connection'|'rejected'} code
    * @param {string} [detail]
+   * @param {number|null} [slide] 1-based slide the engine failed on (job_failed only)
    */
-  constructor(code, detail) {
+  constructor(code, detail, slide) {
     super(detail ? `${code}: ${detail}` : code);
     this.name = 'StudioError';
     this.code = code;
     this.detail = detail;
+    this.slide = slide;
   }
 }
 
@@ -31,8 +33,10 @@ export function studioErrorMessage(err) {
       return '관리자 로그인이 필요해요. /admin 에서 다시 로그인한 뒤 이어서 진행해 주세요.';
     case 'job_missing':
       return '작업을 찾을 수 없어요. 서버가 다시 시작됐을 수 있어요. 파일을 다시 올려 주세요.';
-    case 'job_failed':
-      return `영상 서버에서 처리하다 멈췄어요. (오류 코드: ${detail || '알 수 없음'}) 잠시 뒤 처음부터 다시 해 주세요.`;
+    case 'job_failed': {
+      const where = Number.isInteger(err.slide) && err.slide > 0 ? `영상 서버가 ${err.slide}장에서` : '영상 서버에서 처리하다';
+      return `${where} 멈췄어요. (오류 코드: ${detail || '알 수 없음'}) 잠시 뒤 처음부터 다시 해 주세요.`;
+    }
     case 'connection':
       return CONNECTION_ERROR_MESSAGE;
     case 'cancelled':
@@ -258,7 +262,7 @@ export async function pollLectureJob(
     }
     if (signal?.aborted) throw new StudioError('cancelled');
     if (onUpdate) onUpdate(job);
-    if (job.status === 'failed') throw new StudioError('job_failed', job.error_code);
+    if (job.status === 'failed') throw new StudioError('job_failed', job.error_code, job.error_slide);
     if (until(job)) return job;
     if (job.status === 'done') throw new StudioError('rejected', 'unexpected_status:done');
     await sleep(intervalMs, signal);

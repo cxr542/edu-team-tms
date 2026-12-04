@@ -274,7 +274,7 @@ export default function StudioPage() {
           return await finishRender(signal);
         }
         if (j.status === 'failed') {
-          throw new StudioError('job_failed', j.error_code);
+          throw new StudioError('job_failed', j.error_code, j.error_slide);
         }
         if (renderRecoveryAction(j.status) === 'back_to_review') {
           // the render request never reached the engine: keep the confirmed scripts and let the admin press render again
