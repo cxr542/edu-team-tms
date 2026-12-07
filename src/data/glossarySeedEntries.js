@@ -529,5 +529,53 @@ export const GLOSSARY_SEED_ENTRIES = [
     "visibility": "published",
     "createdAt": "2026-11-02T00:00:00.000Z",
     "updatedAt": "2026-11-02T00:00:00.000Z"
+  },
+  {
+    "id": "open-weight-model",
+    "slug": "open-weight-model",
+    "title": "오픈웨이트 모델 (Open-weight Model)",
+    "category": "topic",
+    "tags": [
+      "ai-101",
+      "topic",
+      "llm",
+      "open-weight",
+      "model"
+    ],
+    "sourceUrl": "https://opensource.org/ai/open-source-ai-definition",
+    "body": "# 오픈웨이트 모델 (Open-weight Model)\n\n**오픈웨이트 모델**은 학습이 끝난 모델의 **가중치(weights)를 공개해 누구나 내려받아 직접 실행·미세조정할 수 있게 한** AI 모델입니다. 같은 LLM이라도 API로만 쓸 수 있는 [클로즈드 모델](/topics/closed-model)과 구분할 때 쓰는 말입니다.\n\n## 한 줄 정의\n\n가중치를 내려받아 **내 서버·PC에서 직접 돌릴 수 있는** 모델. 오픈소스와 같은 말이 아닙니다.\n\n## 1. 오픈소스 AI와의 차이\n\n| 구분 | 오픈웨이트 | 오픈소스 AI |\n|------|-----------|-------------|\n| **가중치** | 공개 | 공개 |\n| **학습 데이터** | 대개 비공개 | 공개 또는 상세 설명 요구 |\n| **학습 코드·레시피** | 일부 또는 비공개 | 공개 |\n| **라이선스** | 모델마다 다름 | OSI 정의를 충족해야 함 |\n\n시중의 \"오픈 모델\" 대부분은 엄밀히는 오픈소스가 아니라 **오픈웨이트**입니다.\n\n## 2. 라이선스 확인이 필요한 이유\n\n가중치가 공개돼도 사용 조건은 모델마다 다릅니다.\n\n- **Apache 2.0·MIT 계열**: 상업 이용·수정·재배포가 자유로운 편입니다.\n- **커뮤니티·전용 라이선스**: 월간 사용자 수 제한, 파생 모델 이름 규칙, 용도 제한(Acceptable Use Policy)이 붙을 수 있습니다.\n\n업무에 쓰기 전에 모델 카드와 라이선스 전문을 확인합니다.\n\n## 3. 클로즈드 모델과 비교\n\n| 항목 | 오픈웨이트 | 클로즈드(API) |\n|------|-----------|---------------|\n| **데이터 위치** | 내부망·온프레미스 운영 가능 | 벤더 서버로 전송 |\n| **커스터마이징** | 미세조정·양자화 자유 | 벤더가 허용한 범위 |\n| **운영 부담** | GPU·서빙·업데이트를 직접 관리 | 벤더가 관리 |\n| **비용 구조** | 인프라 고정비 | 호출량 기반 과금 |\n\n## 4. 교육 현장 활용 포인트\n\n- 사내 문서·고객 데이터를 외부로 보내기 어려운 환경에서 **온프레미스 LLM**으로 검토합니다.\n- 실습 환경에서 Ollama, vLLM 같은 도구로 **GPU 서버에 직접 배포**해 보며 서빙·양자화를 학습합니다.\n\n## 관련 용어\n\n- [클로즈드 모델](/topics/closed-model)\n- [ChatGPT](/topics/chatgpt), [Google Gemini](/topics/gemini), [Claude Code](/topics/claude-code) (대표적인 클로즈드 모델 기반 서비스)\n\n## 출처\n\n- [Open Source Initiative — Open Source AI Definition](https://opensource.org/ai/open-source-ai-definition)\n- [Hugging Face — Models](https://huggingface.co/models)",
+    "related": [
+      "closed-model",
+      "chatgpt",
+      "gemini",
+      "claude-code"
+    ],
+    "visibility": "published",
+    "createdAt": "2026-12-07T00:00:00.000Z",
+    "updatedAt": "2026-12-07T00:00:00.000Z"
+  },
+  {
+    "id": "closed-model",
+    "slug": "closed-model",
+    "title": "클로즈드 모델 (Closed Model)",
+    "category": "topic",
+    "tags": [
+      "ai-101",
+      "topic",
+      "llm",
+      "closed-model",
+      "model"
+    ],
+    "sourceUrl": "https://platform.openai.com/docs",
+    "body": "# 클로즈드 모델 (Closed Model)\n\n**클로즈드 모델**은 가중치를 공개하지 않고 **벤더가 운영하는 API·앱으로만 이용하게 하는** AI 모델입니다. \"프런티어 모델\"로 불리는 최상위 성능 모델 상당수가 이 방식으로 제공됩니다. [오픈웨이트 모델](/topics/open-weight-model)과 대비되는 개념입니다.\n\n## 한 줄 정의\n\n모델 파일은 벤더 서버에만 있고, 사용자는 **호출(API)로만 쓰는** 모델.\n\n## 1. 특징\n\n| 항목 | 내용 |\n|------|------|\n| **접근 방식** | 웹·앱·API 호출 (가중치 다운로드 불가) |\n| **운영** | 벤더가 서빙·업데이트·보안 패치를 관리 |\n| **비용 구조** | 토큰·호출량 기반 과금, 플랜별 사용 한도 |\n| **커스터마이징** | 벤더가 제공하는 범위(시스템 프롬프트, 도구, 일부 미세조정 기능) |\n| **변경 통제** | 모델 버전 교체·종료 일정을 벤더가 결정 |\n\n## 2. 장점과 한계\n\n- **장점**: GPU 인프라 없이 바로 쓸 수 있고, 최신 성능과 부가 기능(도구 호출, 멀티모달 등)을 빠르게 접할 수 있습니다.\n- **한계**: 입력 데이터가 외부 벤더로 전송되고, 벤더 정책·가격·종료 일정에 의존하게 됩니다. 내부 동작을 직접 검증하거나 수정하기 어렵습니다.\n\n## 3. 선택 기준\n\n| 상황 | 방향 |\n|------|------|\n| 빠른 PoC, 인프라 인력 부족 | 클로즈드 API |\n| 사내 데이터 외부 반출 제한, 폐쇄망 | 오픈웨이트 온프레미스 |\n| 최고 성능이 필수인 범용 업무 | 클로즈드 우선 검토 |\n| 호출량이 매우 많고 고정비 전환이 유리 | 오픈웨이트 검토 |\n\n실제 선택은 보안 정책, 비용, 성능 평가 결과로 정합니다. 특정 모델의 공개 여부와 라이선스는 바뀔 수 있으니 공식 문서에서 확인합니다.\n\n## 관련 용어\n\n- [오픈웨이트 모델](/topics/open-weight-model)\n- [ChatGPT](/topics/chatgpt), [Google Gemini](/topics/gemini), [Claude Code](/topics/claude-code) (대표적인 클로즈드 모델 기반 서비스)\n\n## 출처\n\n- [OpenAI API 문서](https://platform.openai.com/docs)\n- [Anthropic API 문서](https://docs.anthropic.com/)\n- [Google AI for Developers](https://ai.google.dev/)",
+    "related": [
+      "open-weight-model",
+      "chatgpt",
+      "gemini",
+      "claude-code"
+    ],
+    "visibility": "published",
+    "createdAt": "2026-12-07T00:00:00.000Z",
+    "updatedAt": "2026-12-07T00:00:00.000Z"
   }
 ];
