@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-07
+
+### [신규] feat(glossary): add open-weight and closed model entries
+
+- feat(glossary): add open-weight and closed model entries
+- PR #331: https://github.com/cxr542/edu-team-tms/pull/331
+
 ## 2026-12-04
 
 ### [신규] feat(studio): 영상 서버가 멈춘 장 번호 보여주기
