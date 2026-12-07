@@ -529,5 +529,28 @@ export const GLOSSARY_SEED_ENTRIES = [
     "visibility": "published",
     "createdAt": "2026-11-02T00:00:00.000Z",
     "updatedAt": "2026-11-02T00:00:00.000Z"
+  },
+  {
+    "id": "open-weight-model",
+    "slug": "open-weight-model",
+    "title": "오픈웨이트 모델 (Open-weight Model)",
+    "category": "topic",
+    "tags": [
+      "ai-101",
+      "topic",
+      "llm",
+      "open-weight",
+      "model"
+    ],
+    "sourceUrl": "https://opensource.org/ai/open-source-ai-definition",
+    "body": "# 오픈웨이트 모델 (Open-weight Model)\n\n**오픈웨이트 모델**은 학습이 끝난 모델의 **가중치(weights)를 공개해 누구나 내려받아 직접 실행·미세조정할 수 있게 한** AI 모델입니다. 같은 LLM이라도 API로만 쓸 수 있는 **클로즈드(비공개) 모델**과 구분할 때 쓰는 말입니다.\n\n## 한 줄 정의\n\n가중치를 내려받아 **내 서버·PC에서 직접 돌릴 수 있는** 모델. 오픈소스와 같은 말이 아닙니다.\n\n## 1. 오픈소스 AI와의 차이\n\n| 구분 | 오픈웨이트 | 오픈소스 AI |\n|------|-----------|-------------|\n| **가중치** | 공개 | 공개 |\n| **학습 데이터** | 대개 비공개 | 공개 또는 상세 설명 요구 |\n| **학습 코드·레시피** | 일부 또는 비공개 | 공개 |\n| **라이선스** | 모델마다 다름 | OSI 정의를 충족해야 함 |\n\n시중의 \"오픈 모델\" 대부분은 엄밀히는 오픈소스가 아니라 **오픈웨이트**입니다.\n\n## 2. 라이선스 확인이 필요한 이유\n\n가중치가 공개돼도 사용 조건은 모델마다 다릅니다.\n\n- **Apache 2.0·MIT 계열**: 상업 이용·수정·재배포가 자유로운 편입니다.\n- **커뮤니티·전용 라이선스**: 월간 사용자 수 제한, 파생 모델 이름 규칙, 용도 제한(Acceptable Use Policy)이 붙을 수 있습니다.\n\n업무에 쓰기 전에 모델 카드와 라이선스 전문을 확인합니다.\n\n## 3. 클로즈드 모델과 비교\n\n| 항목 | 오픈웨이트 | 클로즈드(API) |\n|------|-----------|---------------|\n| **데이터 위치** | 내부망·온프레미스 운영 가능 | 벤더 서버로 전송 |\n| **커스터마이징** | 미세조정·양자화 자유 | 벤더가 허용한 범위 |\n| **운영 부담** | GPU·서빙·업데이트를 직접 관리 | 벤더가 관리 |\n| **비용 구조** | 인프라 고정비 | 호출량 기반 과금 |\n\n## 4. 교육 현장 활용 포인트\n\n- 사내 문서·고객 데이터를 외부로 보내기 어려운 환경에서 **온프레미스 LLM**으로 검토합니다.\n- 실습 환경에서 Ollama, vLLM 같은 도구로 **GPU 서버에 직접 배포**해 보며 서빙·양자화를 학습합니다.\n\n## 관련 용어\n\n- ChatGPT, Google Gemini, Claude Code (대표적인 클로즈드 모델 기반 서비스)\n\n## 출처\n\n- [Open Source Initiative — Open Source AI Definition](https://opensource.org/ai/open-source-ai-definition)\n- [Hugging Face — Models](https://huggingface.co/models)",
+    "related": [
+      "chatgpt",
+      "gemini",
+      "claude-code"
+    ],
+    "visibility": "published",
+    "createdAt": "2026-12-07T00:00:00.000Z",
+    "updatedAt": "2026-12-07T00:00:00.000Z"
   }
 ];
