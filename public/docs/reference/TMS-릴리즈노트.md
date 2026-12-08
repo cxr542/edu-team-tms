@@ -7,6 +7,11 @@
 
 ## 2026-12-08
 
+### [신규] feat(lecture-journal): 이전 강의일지 복사해 새 일지 만들기
+
+- feat(lecture-journal): 이전 강의일지 복사해 새 일지 만들기
+- PR #333: https://github.com/cxr542/edu-team-tms/pull/333
+
 ### [신규] feat(nav): 강의 가이드 별도 메뉴 분리, 강의일지와 함께 사용자 업무로 이동
 
 - feat(nav): 강의 가이드 별도 메뉴 분리, 강의일지와 함께 사용자 업무로 이동
