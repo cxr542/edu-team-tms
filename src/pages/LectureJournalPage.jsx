@@ -7,8 +7,10 @@ import {
   FileText,
   RefreshCcw,
   Home,
+  Copy,
 } from 'lucide-react';
 import { fetchLectureJournalChildren } from '../utils/confluenceLectureApi.js';
+import LectureJournalCopyDialog from '../components/LectureJournalCopyDialog.jsx';
 import './LectureJournalPage.css';
 
 
@@ -20,6 +22,9 @@ export default function LectureJournalPage({
   root = 'lecture',
   title = '강의일지',
   tagline = 'Confluence 「02. 강의일지 폴더」 목록 · 본문은 Confluence에서 엽니다',
+  /** 이전 일지 복사(새 일지 만들기) 버튼을 보일지. 서버도 구성원·관리자만 허용한다. */
+  canCopy = false,
+  defaultAuthor = '',
 } = {}) {
   const ROOT_CRUMB = useMemo(() => ({ id: '', title, type: 'folder' }), [title]);
   const [crumbs, setCrumbs] = useState(/** @type {Crumb[]} */ ([ROOT_CRUMB]));
@@ -28,6 +33,7 @@ export default function LectureJournalPage({
   const [error, setError] = useState('');
   const [unavailableMessage, setUnavailableMessage] = useState('');
   const [rootFolderId, setRootFolderId] = useState('');
+  const [copySource, setCopySource] = useState(null);
 
   const current = crumbs[crumbs.length - 1];
 
@@ -171,6 +177,16 @@ export default function LectureJournalPage({
                       <ChevronRight size={14} aria-hidden />
                     </button>
                   )}
+                  {canCopy && root === 'lecture' && !isFolder && (
+                    <button
+                      type="button"
+                      className="lecture-journal-link-btn"
+                      onClick={() => setCopySource({ id: item.id, title: item.title })}
+                    >
+                      <Copy size={14} aria-hidden />
+                      복사해서 새 일지
+                    </button>
+                  )}
                   {item.webUi && (
                     <a
                       className="lecture-journal-link-btn lecture-journal-link-btn--ext"
@@ -199,6 +215,14 @@ export default function LectureJournalPage({
             </>
           ) : null}
         </p>
+      )}
+      {copySource && (
+        <LectureJournalCopyDialog
+          source={copySource}
+          defaultAuthor={defaultAuthor}
+          onClose={() => setCopySource(null)}
+          onCreated={() => load(crumbs)}
+        />
       )}
     </main>
   );
