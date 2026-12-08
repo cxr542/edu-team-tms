@@ -4,6 +4,7 @@ import {
   BarChart3,
   BookMarked,
   BookOpen,
+  BookOpenText,
   Calendar,
   ChevronDown,
   ExternalLink,
@@ -240,6 +241,7 @@ export default function AppShell({
     announcements: Megaphone,
     csr: Lightbulb,
     lunch: UtensilsCrossed,
+    'lecture-guide': BookOpenText,
     'lecture-journal': GraduationCap,
     'meeting-minutes': ClipboardList,
     kanban: Trello,
@@ -296,6 +298,7 @@ export default function AppShell({
     viewerMenuVisibility &&
     !viewerMenuVisibility.lunch &&
     !viewerMenuVisibility.csr &&
+    !viewerMenuVisibility['lecture-guide'] &&
     !viewerMenuVisibility['lecture-journal'] &&
     !viewerMenuVisibility['meeting-minutes'] &&
     !viewerMenuVisibility['kpi-report'] &&
@@ -382,6 +385,7 @@ export default function AppShell({
                     {navBtn('ledger', FileSpreadsheet, { viewer: true })}
                     {navBtn('lunch', UtensilsCrossed, { viewer: true })}
                     {navBtn('csr', Lightbulb, { viewer: true })}
+                    {navBtn('lecture-guide', BookOpenText, { viewer: true })}
                     {navBtn('lecture-journal', GraduationCap, { viewer: true })}
                     {navBtn('meeting-minutes', ClipboardList, { viewer: true })}
                   </NavGroup>
@@ -408,7 +412,6 @@ export default function AppShell({
                       })}
                       {navBtn('lunch', UtensilsCrossed)}
                       {navBtn('csr', Lightbulb)}
-                      {navBtn('lecture-journal', GraduationCap)}
                       {navBtn('meeting-minutes', ClipboardList)}
                       {navBtn('kanban', Trello)}
                       {navBtn('academizer', Presentation)}
@@ -675,7 +678,7 @@ export default function AppShell({
                         label: `구성원 가이드 제출: ${g.title}${g.submitter ? ` (${g.submitter})` : ''}`,
                         submittedAt: g.createdAt,
                         member: { code: 'N/A', displayName: g.submitter || '' },
-                        href: buildAppModuleUrl('docs', { access: URL_ACCESS_ADMIN }),
+                        href: buildAppModuleUrl('lecture-guide', { access: URL_ACCESS_ADMIN }),
                         id: g.id,
                       })),
                     ].sort((a, b) => {
