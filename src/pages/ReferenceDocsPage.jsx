@@ -114,7 +114,7 @@ export default function ReferenceDocsPage({ isAdminShell = false, section = 'ref
     const list = await listUploadedGuides();
     setUploadedDocs(list);
     setUploadsLoaded(true);
-  }, []);
+  }, [isGuide]);
 
   useEffect(() => {
     reloadUploads();
