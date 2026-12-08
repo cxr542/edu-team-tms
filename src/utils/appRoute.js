@@ -29,6 +29,7 @@ const APP_MODULES = new Set([
   'announcements',
   'lunch',
   'csr',
+  'lecture-guide',
   'lecture-journal',
   'meeting-minutes',
   'journal',

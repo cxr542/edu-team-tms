@@ -271,6 +271,17 @@ export const LECTURE_GUIDE_GROUPS = REFERENCE_DOCS.filter((d) => d.category === 
   /** @type {{ name: string, docs: ReferenceDocMeta[] }[]} */ ([])
 );
 
+/** 직접 올린 강의 가이드·리서치 자료의 id 접두사 */
+export const LECTURE_UPLOAD_ID_PREFIX = 'lecture-u-';
+
+/** 강의 가이드 메뉴(module=lecture-guide)에 속하는 문서 id 인가 (모음·저장소 가이드·업로드본) */
+export function isLectureGuideDocId(id) {
+  if (!id) return false;
+  if (id === LECTURE_HOME_ID || String(id).startsWith(LECTURE_UPLOAD_ID_PREFIX)) return true;
+  const doc = REFERENCE_DOCS.find((d) => d.id === id);
+  return Boolean(doc && (doc.category === 'lecture' || doc.category === 'research'));
+}
+
 export function isReferenceDocInNav(id) {
   return REFERENCE_DOCS_NAV_IDS.includes(id);
 }

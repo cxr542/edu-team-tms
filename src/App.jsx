@@ -120,7 +120,7 @@ const PublicViewerGuidePage = lazy(() => import('./pages/PublicViewerGuidePage')
 import { JournalProvider } from './context/JournalProvider';
 import { SUPABASE_MANUAL_MIRROR_ENABLED } from './constants/supabaseSync';
 import { isKpiRelatedModule, useAppModule } from './hooks/useAppModule';
-import { findReferenceDoc } from './constants/referenceDocs';
+import { findReferenceDoc, isLectureGuideDocId } from './constants/referenceDocs';
 import { useNavLabels } from './hooks/useNavLabels';
 import { useViewerMenuVisibility } from './hooks/useViewerMenuVisibility';
 import {
@@ -313,16 +313,19 @@ export default function App() {
     setModule(nextModule);
   }, [isViewer, module, teamAccess, setModule]);
 
-  /** ?doc=tms-bookmarks 등은 참고문서(module=docs)에서만 표시 */
+  /** ?doc=tms-bookmarks 등은 참고문서(module=docs), 강의 가이드 문서는 module=lecture-guide 에서만 표시 */
   useEffect(() => {
     if (isViewer) return;
     const params = new URLSearchParams(window.location.search);
     const docId = params.get('doc');
-    if (!docId || !findReferenceDoc(docId)) return;
-    if (params.get('module') === 'docs') return;
-    params.set('module', 'docs');
+    if (!docId) return;
+    const isGuideDoc = isLectureGuideDocId(docId);
+    if (!isGuideDoc && !findReferenceDoc(docId)) return;
+    const targetModule = isGuideDoc ? 'lecture-guide' : 'docs';
+    if (params.get('module') === targetModule) return;
+    params.set('module', targetModule);
     window.history.replaceState({}, '', `${window.location.pathname}?${params}`);
-    setModule('docs');
+    setModule(targetModule);
   }, [isViewer, setModule]);
 
   const seedCategories = useMemo(() => {
@@ -1020,7 +1023,9 @@ export default function App() {
       {isPublicViewer ? (
         <PublicViewerGuidePage />
       ) : displayModule === 'docs' ? (
-        <ReferenceDocsPage isAdminShell={isAdminEditAccess || appRoute.scope === 'admin'} />
+        <ReferenceDocsPage key="reference" isAdminShell={isAdminEditAccess || appRoute.scope === 'admin'} />
+      ) : displayModule === 'lecture-guide' ? (
+        <ReferenceDocsPage key="guide" section="guide" isAdminShell={isAdminEditAccess || appRoute.scope === 'admin'} />
       ) : displayModule === 'academizer' && !isViewer ? (
         <AcademizerPage />
       ) : displayModule === 'cloud-chatbot' && !isViewer ? (

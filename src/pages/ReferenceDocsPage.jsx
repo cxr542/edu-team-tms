@@ -14,6 +14,7 @@ import {
   LECTURE_HOME_ID,
   REFERENCE_DOCS_NAV,
   findReferenceDoc,
+  isLectureGuideDocId,
   referenceDocPublicUrl,
 } from '../constants/referenceDocs';
 import {
@@ -37,17 +38,28 @@ import heroBg from '../assets/okestro/Cover_bg.jpg';
 import wordmark from '../assets/okestro/logo-wordmark.svg';
 import './ReferenceDocsPage.css';
 
-const UPLOAD_ID_PREFIX = 'lecture-u-';
 const DEFAULT_GROUP_COLOR = '#1038ed';
 
-function readDocIdFromUrl() {
-  const id = new URLSearchParams(window.location.search).get('doc') || DEFAULT_REFERENCE_DOC_ID;
-  // 업로드본은 목록을 불러온 뒤에야 존재 여부를 알 수 있으므로 접두사만 보고 통과시킨다.
-  return findReferenceDoc(id) || id.startsWith(UPLOAD_ID_PREFIX) ? id : DEFAULT_REFERENCE_DOC_ID;
+/** 참고문서(reference)와 강의 가이드(guide)는 메뉴가 갈려 있어, 각 화면에는 자기 쪽 문서만 연다. */
+function defaultDocIdFor(section) {
+  return section === 'guide' ? LECTURE_HOME_ID : DEFAULT_REFERENCE_DOC_ID;
 }
 
-export default function ReferenceDocsPage({ isAdminShell = false }) {
-  const [docId, setDocId] = useState(readDocIdFromUrl);
+/** 문서 id 가 이 화면(section)에 속하는지. 업로드본은 목록을 불러온 뒤에야 존재 여부를 알 수 있어 접두사만 본다. */
+function isDocInSection(id, section) {
+  if (section === 'guide') return isLectureGuideDocId(id);
+  return Boolean(findReferenceDoc(id)) && !isLectureGuideDocId(id);
+}
+
+function readDocIdFromUrl(section) {
+  const id = new URLSearchParams(window.location.search).get('doc') || defaultDocIdFor(section);
+  return isDocInSection(id, section) ? id : defaultDocIdFor(section);
+}
+
+export default function ReferenceDocsPage({ isAdminShell = false, section = 'reference' }) {
+  const isGuide = section === 'guide';
+  const defaultDocId = defaultDocIdFor(section);
+  const [docId, setDocId] = useState(() => readDocIdFromUrl(section));
   const [headings, setHeadings] = useState([]);
   const [guideHeadings, setGuideHeadings] = useState([]);
   const [guideActiveId, setGuideActiveId] = useState('');
@@ -56,7 +68,8 @@ export default function ReferenceDocsPage({ isAdminShell = false }) {
   const [hiddenIds, setHiddenIds] = useState([]);
   const [uploadedDocs, setUploadedDocs] = useState([]);
   const [zipBusy, setZipBusy] = useState(false);
-  const [uploadsLoaded, setUploadsLoaded] = useState(false);
+  // 업로드본은 강의 가이드 화면에서만 쓴다. 참고문서 화면은 불러올 것이 없으니 처음부터 불러온 것으로 본다.
+  const [uploadsLoaded, setUploadsLoaded] = useState(!isGuide);
   const [uploadedHtml, setUploadedHtml] = useState({ id: '', html: '', error: '' });
   /** 편집기 상태: 열려 있을 때만 값이 있다. rev 는 저장 뒤 편집기를 새 본문으로 다시 여는 용도. */
   const [editing, setEditing] = useState(null);
@@ -68,10 +81,10 @@ export default function ReferenceDocsPage({ isAdminShell = false }) {
   const [articleScrollEl, setArticleScrollEl] = useState(null);
 
   useEffect(() => {
-    const onPop = () => setDocId(readDocIdFromUrl());
+    const onPop = () => setDocId(readDocIdFromUrl(section));
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
-  }, []);
+  }, [section]);
 
   const selectDoc = useCallback((id) => {
     const url = new URL(window.location.href);
@@ -97,6 +110,7 @@ export default function ReferenceDocsPage({ isAdminShell = false }) {
   }, []);
 
   const reloadUploads = useCallback(async () => {
+    if (!isGuide) return;
     const list = await listUploadedGuides();
     setUploadedDocs(list);
     setUploadsLoaded(true);
@@ -173,7 +187,7 @@ export default function ReferenceDocsPage({ isAdminShell = false }) {
     [],
   );
 
-  const active = findDoc(docId) || (uploadsLoaded ? findReferenceDoc(DEFAULT_REFERENCE_DOC_ID) : null);
+  const active = findDoc(docId) || (uploadsLoaded ? findReferenceDoc(defaultDocId) : null);
   const activeHiddenForViewer = Boolean(active && !isAdminShell && isHidden(active.id));
   const src = active && !activeHiddenForViewer && active.file ? referenceDocPublicUrl(active.file) : '';
   const isUploadedActive = Boolean(active?.uploaded);
@@ -188,10 +202,10 @@ export default function ReferenceDocsPage({ isAdminShell = false }) {
 
   useEffect(() => {
     const urlId = new URLSearchParams(window.location.search).get('doc');
-    if (uploadsLoaded && urlId && !findDoc(urlId)) {
-      selectDoc(DEFAULT_REFERENCE_DOC_ID);
+    if (uploadsLoaded && urlId && (!findDoc(urlId) || !isDocInSection(urlId, section))) {
+      selectDoc(defaultDocId);
     }
-  }, [selectDoc, uploadsLoaded, findDoc]);
+  }, [selectDoc, uploadsLoaded, findDoc, section, defaultDocId]);
 
   // 업로드본은 본문을 따로 불러와 srcDoc 으로 보여 준다.
   useEffect(() => {
@@ -381,7 +395,7 @@ export default function ReferenceDocsPage({ isAdminShell = false }) {
           문서
         </button>
         <nav className="ref-docs-breadcrumb" aria-label="경로">
-          <span className="ref-docs-breadcrumb__root">참고문서</span>
+          <span className="ref-docs-breadcrumb__root">{isGuide ? '강의 가이드' : '참고문서'}</span>
           <ChevronRight size={14} className="ref-docs-breadcrumb__sep" aria-hidden />
           <span className="ref-docs-breadcrumb__current">{active?.title}</span>
         </nav>
@@ -390,33 +404,41 @@ export default function ReferenceDocsPage({ isAdminShell = false }) {
       <div className={`ref-docs-body${navOpen ? ' is-nav-open' : ''}${isIndex ? ' is-html' : ''}`}>
         <aside id="ref-docs-nav" className="ref-docs-nav" aria-label="문서 목록">
           <div className="ref-docs-nav__inner">
-            <p className="ref-docs-nav__title">문서</p>
-            <ul className="ref-docs-nav__list">
-              {REFERENCE_DOCS_NAV.map((d) => (
-                <li key={d.id}>
-                  <button
-                    type="button"
-                    className={`ref-docs-nav__link${active?.id === d.id ? ' is-active' : ''}`}
-                    onClick={() => selectDoc(d.id)}
-                  >
-                    {d.title}
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <p className="ref-docs-nav__title ref-docs-nav__title--section">강의 가이드</p>
-            <ul className="ref-docs-nav__list">
-              <li>
-                <button
-                  type="button"
-                  className={`ref-docs-nav__link${isIndex ? ' is-active' : ''}`}
-                  onClick={() => selectDoc(LECTURE_HOME_ID)}
-                >
-                  전체 문서 모음
-                </button>
-              </li>
-            </ul>
-            {visibleTree.map((p) => (
+            {!isGuide && (
+              <>
+                <p className="ref-docs-nav__title">문서</p>
+                <ul className="ref-docs-nav__list">
+                  {REFERENCE_DOCS_NAV.map((d) => (
+                    <li key={d.id}>
+                      <button
+                        type="button"
+                        className={`ref-docs-nav__link${active?.id === d.id ? ' is-active' : ''}`}
+                        onClick={() => selectDoc(d.id)}
+                      >
+                        {d.title}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {isGuide && (
+              <>
+                <p className="ref-docs-nav__title">강의 가이드</p>
+                <ul className="ref-docs-nav__list">
+                  <li>
+                    <button
+                      type="button"
+                      className={`ref-docs-nav__link${isIndex ? ' is-active' : ''}`}
+                      onClick={() => selectDoc(LECTURE_HOME_ID)}
+                    >
+                      전체 문서 모음
+                    </button>
+                  </li>
+                </ul>
+              </>
+            )}
+            {(isGuide ? visibleTree : []).map((p) => (
               <div
                 key={p.product}
                 className="ref-docs-nav__group"
@@ -452,7 +474,7 @@ export default function ReferenceDocsPage({ isAdminShell = false }) {
                 ))}
               </div>
             ))}
-            {researchDocs.length > 0 && (
+            {isGuide && researchDocs.length > 0 && (
               <>
                 <p className="ref-docs-nav__title ref-docs-nav__title--section">리서치 자료</p>
                 <ul className="ref-docs-nav__list ref-docs-nav__list--guides">

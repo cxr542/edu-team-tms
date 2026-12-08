@@ -2,13 +2,14 @@
 
 export const VIEWER_MENU_STORAGE_KEY = 'tms-viewer-menu-v1';
 
-/** @typedef {'ledger' | 'lunch' | 'csr' | 'lecture-journal' | 'meeting-minutes' | 'kpi-report' | 'kpi-approve' | 'docs' | 'glossary'} ViewerMenuModuleId */
+/** @typedef {'ledger' | 'lunch' | 'csr' | 'lecture-guide' | 'lecture-journal' | 'meeting-minutes' | 'kpi-report' | 'kpi-approve' | 'docs' | 'glossary'} ViewerMenuModuleId */
 
 /** @type {ViewerMenuModuleId[]} */
 export const VIEWER_MENU_MODULE_IDS = [
   'ledger',
   'lunch',
   'csr',
+  'lecture-guide',
   'lecture-journal',
   'meeting-minutes',
   'kpi-report',
@@ -22,6 +23,7 @@ export const DEFAULT_VIEWER_MENU_VISIBILITY = {
   ledger: true,
   lunch: false,
   csr: false,
+  'lecture-guide': false,
   'lecture-journal': false,
   'meeting-minutes': false,
   'kpi-report': false,
@@ -46,6 +48,11 @@ export const VIEWER_MENU_OPTIONS = [
     id: 'csr',
     required: false,
     description: '이것도(CSR) · 팀원 조회용',
+  },
+  {
+    id: 'lecture-guide',
+    required: false,
+    description: '강의 가이드 · 팀원 조회용',
   },
   {
     id: 'lecture-journal',
@@ -86,6 +93,10 @@ export function normalizeViewerMenuVisibility(raw) {
   // legacy key from module=idea-bank era
   if (typeof raw['idea-bank'] === 'boolean' && typeof raw.csr !== 'boolean') {
     next.csr = raw['idea-bank'];
+  }
+  // 강의 가이드는 예전에 참고문서 안에 있었으므로, 따로 정한 적 없으면 참고문서 설정을 이어받는다.
+  if (typeof raw['lecture-guide'] !== 'boolean' && typeof raw.docs === 'boolean') {
+    next['lecture-guide'] = raw.docs;
   }
   for (const id of VIEWER_MENU_MODULE_IDS) {
     if (typeof raw[id] === 'boolean') next[id] = raw[id];

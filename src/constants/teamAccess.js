@@ -12,14 +12,13 @@ export function isAdminAccessParam(access) {
 }
 
 /** 사용자가 쓰는 메뉴 */
-export const MEMBER_WORK_MODULES = new Set(['journal', 'competency']);
+export const MEMBER_WORK_MODULES = new Set(['journal', 'competency', 'lecture-guide', 'lecture-journal']);
 
 export const TEAM_COMMON_MODULES = new Set([
   'ledger',
   'announcements',
   'lunch',
   'csr',
-  'lecture-journal',
   'meeting-minutes',
   'kanban',
   'glossary',
