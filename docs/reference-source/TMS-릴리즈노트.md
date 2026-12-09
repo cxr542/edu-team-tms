@@ -7,6 +7,11 @@
 
 ## 2026-12-09
 
+### [수정] fix(lunch): 목록에 없는 다녀온 식당도 식당 칸에서 찾기
+
+- fix(lunch): 목록에 없는 다녀온 식당도 식당 칸에서 찾기
+- PR #335: https://github.com/cxr542/edu-team-tms/pull/335
+
 ### [신규] feat(lunch): 식당을 고르면 메뉴 후보가 떠서 바로 기록
 
 - feat(lunch): 식당을 고르면 메뉴 후보가 떠서 바로 기록
