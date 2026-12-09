@@ -13,8 +13,8 @@ describe('studio module', () => {
     expect(canAccessTeamModule({ isAdmin: false, isMemberScope: false }, 'studio')).toBe(false);
   });
 
-  it('sits in the leader nav group with the beta label', () => {
-    expect(NAV_GROUP_DEFAULT_ORDER.leader).toContain('studio');
+  it('is hidden from the sidebar menus but keeps its beta label', () => {
+    Object.values(NAV_GROUP_DEFAULT_ORDER).forEach((ids) => expect(ids).not.toContain('studio'));
     expect(DEFAULT_NAV_LABELS.studio).toBe('아카데미 스튜디오 (베타)');
   });
 
