@@ -195,3 +195,44 @@ export function visitTitle(visit) {
   if (!visit) return '';
   return visit.menu && visit.menu !== visit.spotName ? `${visit.menu} · ${visit.spotName}` : visit.spotName;
 }
+
+/**
+ * 식당을 골랐을 때 메뉴 입력을 돕는 후보. 팀이 그 식당에서 실제로 적은 메뉴(많이·최근 순)를 먼저,
+ * 그 뒤에 식당에 등록된 메뉴·메뉴 힌트를 붙인다. 이름이 같은 메뉴는 공백을 무시하고 한 번만.
+ * @param {{ name?: string, menus?: { name?: string }[], menuHints?: string[] }} spot
+ * @param {LunchVisit[]} visits
+ * @param {number} [limit]
+ * @returns {string[]}
+ */
+export function menuSuggestionsFor(spot, visits, limit = 8) {
+  const key = normalizeName(spot?.name);
+  const seen = new Set();
+  const out = [];
+  const push = (raw) => {
+    const name = String(raw || '').trim();
+    const k = normalizeName(name);
+    if (!name || seen.has(k)) return;
+    seen.add(k);
+    out.push(name);
+  };
+
+  const past = new Map();
+  for (const v of visits || []) {
+    if (!v.menu || normalizeName(v.spotName) !== key) continue;
+    const mk = normalizeName(v.menu);
+    const cur = past.get(mk) || { menu: v.menu, count: 0, lastDay: '' };
+    cur.count += 1;
+    if (v.day > cur.lastDay) {
+      cur.lastDay = v.day;
+      cur.menu = v.menu;
+    }
+    past.set(mk, cur);
+  }
+  [...past.values()]
+    .sort((a, b) => b.count - a.count || (a.lastDay < b.lastDay ? 1 : -1))
+    .forEach((m) => push(m.menu));
+
+  (spot?.menus || []).forEach((m) => push(m?.name));
+  (spot?.menuHints || []).forEach(push);
+  return out.slice(0, limit);
+}
