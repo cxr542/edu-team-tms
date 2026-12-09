@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-09
+
+### [신규] feat(lunch): 식당을 고르면 메뉴 후보가 떠서 바로 기록
+
+- feat(lunch): 식당을 고르면 메뉴 후보가 떠서 바로 기록
+- PR #334: https://github.com/cxr542/edu-team-tms/pull/334
+
 ## 2026-12-08
 
 ### [신규] feat(lecture-journal): 이전 강의일지 복사해 새 일지 만들기
