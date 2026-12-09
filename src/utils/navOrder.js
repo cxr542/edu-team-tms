@@ -11,7 +11,8 @@ export const NAV_GROUP_DEFAULT_ORDER = {
   common: ['ledger', 'announcements', 'csr', 'lunch', 'meeting-minutes', 'kanban', 'academizer', 'ai-office'],
   memberWork: ['journal', 'competency', 'lecture-guide', 'lecture-journal'],
   experimental: ['cloud-chatbot'],
-  leader: ['kpi', 'kpi-report', 'kpi-approve', 'automation', 'studio'],
+  // 'studio'(아카데미 스튜디오)는 2026-12-09 개발 중단으로 메뉴에서 뺐다. 화면·경로는 그대로라 다시 넣으면 살아난다.
+  leader: ['kpi', 'kpi-report', 'kpi-approve', 'automation'],
 };
 
 /** 저장된 순서를 기본 목록에 입히는 규칙: 저장된 것 중 아직 있는 메뉴를 먼저, 새 메뉴는 뒤에 */
