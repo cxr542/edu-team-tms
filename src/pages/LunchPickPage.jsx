@@ -59,6 +59,7 @@ import {
   REGULAR_MIN_VISITS,
   regularOwners,
   regularsByMember,
+  menuSuggestionsFor,
   topVisitedSpots,
   visitLabel,
   visitsFromLegacyHistory,
@@ -433,9 +434,10 @@ function AltMini({ spot, busy, regular = false, onChoose, onExclude }) {
 
 /** C안 오른쪽 — 이번 주 점심 · 자주 간 곳 */
 /** 이번 주 칸을 눌렀을 때 그 날 점심을 바로 고르는 작은 창 */
-function WeekDayPicker({ day, catalog, top, busy, onRecord, onClear, onClose }) {
+function WeekDayPicker({ day, catalog, top, visits = [], busy, onRecord, onClear, onClose }) {
   const [menu, setMenu] = useState(''); // 메뉴명(주): 예) 김치찌개
   const [query, setQuery] = useState(''); // 식당(선택): 찾기·직접 입력
+  const [picked, setPicked] = useState(null); // 고른 식당 — 메뉴 후보를 보여준다
   const inputRef = useRef(null);
 
   useEffect(() => {
@@ -470,6 +472,7 @@ function WeekDayPicker({ day, catalog, top, busy, onRecord, onClear, onClose }) 
       ? { id: `menu:${menuText}`, name: menuText, category: '', menu: menuText }
       : null;
   const manualLabel = menuText && placeText ? `${menuText} · ${placeText}` : menuText || placeText;
+  const menuChoices = useMemo(() => (picked ? menuSuggestionsFor(picked, visits) : []), [picked, visits]);
 
   const [, mm, dd] = day.key.split('-');
   return (
@@ -497,33 +500,74 @@ function WeekDayPicker({ day, catalog, top, busy, onRecord, onClear, onClose }) 
         placeholder="메뉴 (예: 김치찌개)"
         aria-label="메뉴"
       />
-      <input
-        type="search"
-        className="form-input lunch-daypick__search"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="식당 (선택) — 이름·종류로 찾기"
-        aria-label="식당"
-      />
-      <ul className="lunch-daypick__list">
-        {options.map((s) => (
-          <li key={s.id}>
-            <button type="button" disabled={busy} onClick={() => onRecord({ ...s, menu: menuText })}>
-              <span>{s.name}</span>
-              {s.category && <small>{s.category}</small>}
+      {picked ? (
+        <div className="lunch-daypick__picked">
+          <div className="lunch-daypick__picked-head">
+            <span>
+              식당 <strong>{picked.name}</strong>
+            </span>
+            <button type="button" className="lunch-link" onClick={() => setPicked(null)}>
+              바꾸기
             </button>
-          </li>
-        ))}
-        {manualSpot && (
-          <li>
-            <button type="button" className="is-manual" disabled={busy} onClick={() => onRecord(manualSpot)}>
-              <Plus size={12} aria-hidden />
-              <span>「{manualLabel}」(으)로 기록</span>
-            </button>
-          </li>
-        )}
-        {!options.length && !q && !manualSpot && <li className="lunch-daypick__empty">등록된 식당이 아직 없어요.</li>}
-      </ul>
+          </div>
+          {menuChoices.length > 0 ? (
+            <ul className="lunch-daypick__chips" aria-label={`${picked.name} 메뉴`}>
+              {menuChoices.map((m) => (
+                <li key={m}>
+                  <button
+                    type="button"
+                    className={m === menuText ? 'is-on' : ''}
+                    disabled={busy}
+                    onClick={() => onRecord({ ...picked, menu: m })}
+                  >
+                    {m}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="lunch-daypick__empty">등록된 메뉴가 없어요. 위에 메뉴를 적어 기록하세요.</p>
+          )}
+          <button
+            type="button"
+            className="lunch-daypick__go"
+            disabled={busy}
+            onClick={() => onRecord({ ...picked, menu: menuText })}
+          >
+            {menuText ? `「${menuText}」로 기록` : '식당만 기록'}
+          </button>
+        </div>
+      ) : (
+        <>
+          <input
+            type="search"
+            className="form-input lunch-daypick__search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="식당 (선택) — 이름·종류로 찾기"
+            aria-label="식당"
+          />
+          <ul className="lunch-daypick__list">
+            {options.map((s) => (
+              <li key={s.id}>
+                <button type="button" disabled={busy} onClick={() => setPicked(s)}>
+                  <span>{s.name}</span>
+                  {s.category && <small>{s.category}</small>}
+                </button>
+              </li>
+            ))}
+            {manualSpot && (
+              <li>
+                <button type="button" className="is-manual" disabled={busy} onClick={() => onRecord(manualSpot)}>
+                  <Plus size={12} aria-hidden />
+                  <span>「{manualLabel}」(으)로 기록</span>
+                </button>
+              </li>
+            )}
+            {!options.length && !q && !manualSpot && <li className="lunch-daypick__empty">등록된 식당이 아직 없어요.</li>}
+          </ul>
+        </>
+      )}
       {day.visit && (
         <button type="button" className="lunch-link lunch-daypick__clear" disabled={busy} onClick={onClear}>
           <Undo2 size={12} aria-hidden />
@@ -542,6 +586,7 @@ function LunchSidePanel({
   weekOffset = 0,
   onWeekChange,
   top,
+  visits = [],
   regulars = [],
   serverReady,
   noMember = false,
@@ -686,6 +731,7 @@ function LunchSidePanel({
             day={openDay}
             catalog={catalog}
             top={top}
+            visits={visits}
             busy={busy}
             onRecord={record}
             onClear={clear}
@@ -941,6 +987,16 @@ export default function LunchPickPage() {
     [noMember, teamVisits, topSpots]
   );
   const teamRegulars = useMemo(() => regularsByMember(teamVisits, todayKey), [teamVisits, todayKey]);
+  // 메뉴 후보용: 내 기록 + 팀 최근 기록(같은 날·같은 식당은 한 번만 센다)
+  const menuHistoryVisits = useMemo(() => {
+    const seen = new Set();
+    return [...serverVisits, ...teamVisits].filter((v) => {
+      const k = `${v.memberCode || 'me'}:${v.day}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  }, [serverVisits, teamVisits]);
   /** 카드에 붙일 단골 문구: 내 단골이면 '단골', 다른 구성원 것도 있으면 이름을 덧붙인다 */
   const regularLabel = useCallback(
     (spot) => {
@@ -1516,6 +1572,7 @@ export default function LunchPickPage() {
             weekOffset={weekOffset}
             onWeekChange={setWeekOffset}
             top={sideTopSpots}
+            visits={menuHistoryVisits}
             regulars={regulars}
             serverReady={serverReady || visitsStatus === 'loading'}
             noMember={noMember}

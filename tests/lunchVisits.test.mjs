@@ -174,3 +174,24 @@ describe('visitLabel / visitTitle', () => {
     expect(visitTitle({ spotName: '김치찌개', menu: '김치찌개' })).toBe('김치찌개');
   });
 });
+
+describe('menuSuggestionsFor', () => {
+  it('팀이 그 식당에서 적은 메뉴를 많이·최근 순으로, 등록 메뉴를 뒤에 붙인다', async () => {
+    const { menuSuggestionsFor } = await import('../src/utils/lunchVisits.js');
+    const visits = [
+      { day: '2026-12-01', spotId: 'a', spotName: '순대실록', menu: '순대국밥' },
+      { day: '2026-12-02', spotId: 'a', spotName: '순대 실록', menu: '모듬순대' },
+      { day: '2026-12-03', spotId: 'a', spotName: '순대실록', menu: '순대 국밥' },
+      { day: '2026-12-03', spotId: 'b', spotName: '버거킹', menu: '와퍼' },
+      { day: '2026-12-04', spotId: 'a', spotName: '순대실록', menu: '' },
+    ];
+    const spot = { name: '순대실록', menus: [{ name: '내장국밥' }, { name: '순대국밥' }], menuHints: ['수육'] };
+    expect(menuSuggestionsFor(spot, visits)).toEqual(['순대 국밥', '모듬순대', '내장국밥', '수육']);
+  });
+
+  it('후보가 없으면 빈 목록이고, 개수 제한을 지킨다', async () => {
+    const { menuSuggestionsFor } = await import('../src/utils/lunchVisits.js');
+    expect(menuSuggestionsFor({ name: '새식당' }, [])).toEqual([]);
+    expect(menuSuggestionsFor({ name: 'x', menuHints: ['a', 'b', 'c'] }, [], 2)).toEqual(['a', 'b']);
+  });
+});

@@ -1744,3 +1744,67 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* 식당을 고른 뒤 — 그 식당의 메뉴 후보 */
+.lunch-daypick__picked {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.lunch-daypick__picked-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  color: var(--lunch-muted);
+}
+
+.lunch-daypick__picked-head strong {
+  color: var(--lunch-ink);
+}
+
+.lunch-daypick__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lunch-daypick__chips button {
+  padding: 0.3rem 0.65rem;
+  border: 1px solid var(--lunch-border);
+  border-radius: 999px;
+  background: #fff;
+  font: inherit;
+  font-size: 0.78rem;
+  color: var(--lunch-ink);
+  cursor: pointer;
+}
+
+.lunch-daypick__chips button:hover:not(:disabled),
+.lunch-daypick__chips button:focus-visible,
+.lunch-daypick__chips button.is-on {
+  border-color: var(--primary);
+  background: var(--primary-glow);
+  color: var(--primary-focus);
+}
+
+.lunch-daypick__go {
+  padding: 0.45rem 0.6rem;
+  border: none;
+  border-radius: 8px;
+  background: var(--primary);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #fff;
+  cursor: pointer;
+}
+
+.lunch-daypick__go:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
