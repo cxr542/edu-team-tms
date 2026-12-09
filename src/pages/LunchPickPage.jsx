@@ -445,9 +445,22 @@ function WeekDayPicker({ day, catalog, top, visits = [], busy, onRecord, onClear
   }, []);
 
   const q = query.trim().toLowerCase();
+  // 목록에 없어도 직접 적어서 다녀온 식당(은화수 등)은 찾아지게 합친다. 메뉴만 적은 기록은 식당이 아니라 뺀다.
+  const pool = useMemo(() => {
+    const names = new Set(catalog.map((s) => s.name.replace(/\s+/g, '').toLowerCase()));
+    const extra = [];
+    for (const v of visits) {
+      if (!v.spotName || String(v.spotId).startsWith('menu:')) continue;
+      const k = v.spotName.replace(/\s+/g, '').toLowerCase();
+      if (names.has(k)) continue;
+      names.add(k);
+      extra.push({ id: v.spotId, name: v.spotName, category: v.category || '' });
+    }
+    return [...catalog, ...extra];
+  }, [catalog, visits]);
   const options = useMemo(() => {
     if (q) {
-      return catalog
+      return pool
         .filter(
           (s) =>
             s.name.toLowerCase().includes(q) ||
@@ -460,9 +473,9 @@ function WeekDayPicker({ day, catalog, top, visits = [], busy, onRecord, onClear
     const byId = new Map(catalog.map((s) => [s.id, s]));
     const frequent = top.map((t) => byId.get(t.spotId) || { id: t.spotId, name: t.spotName, category: '' });
     const seen = new Set(frequent.map((s) => s.id));
-    return [...frequent, ...catalog.filter((s) => !seen.has(s.id))].slice(0, 6);
-  }, [q, catalog, top]);
-  const exact = q && catalog.some((s) => s.name.toLowerCase() === q);
+    return [...frequent, ...pool.filter((s) => !seen.has(s.id))].slice(0, 6);
+  }, [q, catalog, pool, top]);
+  const exact = q && pool.some((s) => s.name.toLowerCase() === q);
   const menuText = menu.trim();
   const placeText = query.trim();
   // 식당 칸에 적은 이름이 목록에 없을 때, 또는 메뉴만 적었을 때 직접 기록
@@ -476,8 +489,8 @@ function WeekDayPicker({ day, catalog, top, visits = [], busy, onRecord, onClear
   // 식당 이름을 치다가 한 곳으로 좁혀지면(또는 이름이 똑같으면) 고르지 않아도 그 식당의 메뉴 후보를 바로 보여준다
   const hinted = useMemo(() => {
     if (picked || !q) return null;
-    return catalog.find((s) => s.name.toLowerCase() === q) || (options.length === 1 ? options[0] : null);
-  }, [picked, q, catalog, options]);
+    return pool.find((s) => s.name.toLowerCase() === q) || (options.length === 1 ? options[0] : null);
+  }, [picked, q, pool, options]);
   const hintChoices = useMemo(() => (hinted ? menuSuggestionsFor(hinted, visits) : []), [hinted, visits]);
 
   const [, mm, dd] = day.key.split('-');
