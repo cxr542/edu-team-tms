@@ -7,6 +7,11 @@
 
 ## 2026-12-09
 
+### [기타] chore(studio): 관리자 사이드바에서 아카데미 스튜디오 메뉴 숨김
+
+- chore(studio): 관리자 사이드바에서 아카데미 스튜디오 메뉴 숨김
+- PR #336: https://github.com/cxr542/edu-team-tms/pull/336
+
 ### [수정] fix(lunch): 목록에 없는 다녀온 식당도 식당 칸에서 찾기
 
 - fix(lunch): 목록에 없는 다녀온 식당도 식당 칸에서 찾기
