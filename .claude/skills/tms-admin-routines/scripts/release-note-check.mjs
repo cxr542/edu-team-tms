@@ -5,6 +5,8 @@
 //  - 릴리즈노트: origin/main 의 docs/reference-source/TMS-릴리즈노트.md (배포본이 아니라 원본)
 // 저장소 어디에서 실행해도 된다. 파일을 쓰거나 git 상태를 바꾸지 않는다(`git fetch` 로 origin/main 만 갱신).
 import { execFileSync } from 'node:child_process';
+import console from 'node:console';
+import process from 'node:process';
 import { findMissingReleaseNotes } from '../../../../src/utils/releaseNoteCheck.js';
 
 const REPO = 'cxr542/edu-team-tms';
