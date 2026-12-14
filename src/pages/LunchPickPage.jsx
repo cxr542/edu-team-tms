@@ -492,6 +492,14 @@ function WeekDayPicker({ day, catalog, top, visits = [], busy, onRecord, onClear
     return pool.find((s) => s.name.toLowerCase() === q) || (options.length === 1 ? options[0] : null);
   }, [picked, q, pool, options]);
   const hintChoices = useMemo(() => (hinted ? menuSuggestionsFor(hinted, visits) : []), [hinted, visits]);
+  // 바로 기록할 대상: 좁혀진 식당 → 직접 적은 식당·메뉴 순. Enter 키와 「기록」 버튼이 같이 쓴다.
+  const quick = hinted ? { ...hinted, menu: menuText } : manualSpot;
+  const quickLabel = hinted ? (menuText ? `${menuText} · ${hinted.name}` : hinted.name) : manualLabel;
+  const submitQuick = (e) => {
+    if (e.key !== 'Enter' || e.nativeEvent?.isComposing || !quick || busy) return;
+    e.preventDefault();
+    onRecord(quick);
+  };
 
   const [, mm, dd] = day.key.split('-');
   return (
@@ -518,6 +526,7 @@ function WeekDayPicker({ day, catalog, top, visits = [], busy, onRecord, onClear
         onChange={(e) => setMenu(e.target.value)}
         placeholder="메뉴 (예: 김치찌개)"
         aria-label="메뉴"
+        onKeyDown={submitQuick}
       />
       {picked ? (
         <div className="lunch-daypick__picked">
@@ -565,6 +574,7 @@ function WeekDayPicker({ day, catalog, top, visits = [], busy, onRecord, onClear
             onChange={(e) => setQuery(e.target.value)}
             placeholder="식당 (선택) — 이름·종류로 찾기"
             aria-label="식당"
+            onKeyDown={submitQuick}
           />
           <ul className="lunch-daypick__list">
             {options.map((s) => (
@@ -575,16 +585,13 @@ function WeekDayPicker({ day, catalog, top, visits = [], busy, onRecord, onClear
                 </button>
               </li>
             ))}
-            {manualSpot && (
-              <li>
-                <button type="button" className="is-manual" disabled={busy} onClick={() => onRecord(manualSpot)}>
-                  <Plus size={12} aria-hidden />
-                  <span>「{manualLabel}」(으)로 기록</span>
-                </button>
-              </li>
-            )}
             {!options.length && !q && !manualSpot && <li className="lunch-daypick__empty">등록된 식당이 아직 없어요.</li>}
           </ul>
+          {quick && (
+            <button type="button" className="lunch-daypick__go" disabled={busy} onClick={() => onRecord(quick)}>
+              「{quickLabel}」로 기록
+            </button>
+          )}
           {hinted && hintChoices.length > 0 && (
             <div className="lunch-daypick__hint">
               <p>
