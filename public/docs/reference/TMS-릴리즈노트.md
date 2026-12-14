@@ -7,6 +7,11 @@
 
 ## 2026-12-14
 
+### [수정] fix(lunch): 이번 주 입력창에 항상 보이는 기록 버튼 + Enter 기록
+
+- fix(lunch): 이번 주 입력창에 항상 보이는 기록 버튼 + Enter 기록
+- PR #339: https://github.com/cxr542/edu-team-tms/pull/339
+
 ### [신규] feat(skills): tms-admin-routines 프로젝트 스킬 (서버 루틴 3개 읽기 전용)
 
 - feat(skills): tms-admin-routines 프로젝트 스킬 (서버 루틴 3개 읽기 전용)
