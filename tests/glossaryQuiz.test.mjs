@@ -107,8 +107,11 @@ describe('getEligibleQuizTerms', () => {
     const cloud = getEligibleQuizTerms(SEED_TERMS, { subject: 'cloud' });
     const ai = getEligibleQuizTerms(SEED_TERMS, { subject: 'ai' });
     expect(cloud.map((t) => t.slug).sort()).toEqual(['hpa', 'scale-in-out-up-down', 'sns', 'vmware-vcf', 'vmware-vvf', 'vpa', 'vpa-recommendation']);
-    expect(ai.length).toBe(SEED_TERMS.length - 7);
-    expect(cloud.length + ai.length).toBe(SEED_TERMS.length);
+    // UTM/GA are analytics terms with no subject tag: only the "all" filter includes them.
+    const noSubject = ['ga', 'utm'];
+    expect(ai.map((t) => t.slug)).not.toEqual(expect.arrayContaining(noSubject));
+    expect(ai.length).toBe(SEED_TERMS.length - 7 - noSubject.length);
+    expect(cloud.length + ai.length + noSubject.length).toBe(SEED_TERMS.length);
   });
 
   it('subject "all" (or omitted) returns everything, same as no filter', () => {
