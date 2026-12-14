@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-14
+
+### [신규] feat(glossary): add UTM and GA entries
+
+- feat(glossary): add UTM and GA entries
+- PR #337: https://github.com/cxr542/edu-team-tms/pull/337
+
 ## 2026-12-09
 
 ### [기타] chore(studio): 관리자 사이드바에서 아카데미 스튜디오 메뉴 숨김
