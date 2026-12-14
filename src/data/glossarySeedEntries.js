@@ -577,5 +577,47 @@ export const GLOSSARY_SEED_ENTRIES = [
     "visibility": "published",
     "createdAt": "2026-12-07T00:00:00.000Z",
     "updatedAt": "2026-12-07T00:00:00.000Z"
+  },
+  {
+    "id": "utm",
+    "slug": "utm",
+    "title": "UTM (Urchin Tracking Module)",
+    "category": "topic",
+    "tags": [
+      "topic",
+      "analytics",
+      "marketing",
+      "tracking",
+      "url"
+    ],
+    "sourceUrl": "https://support.google.com/analytics/answer/10917952",
+    "body": "# UTM (Urchin Tracking Module)\n\n**UTM**은 링크(URL) 뒤에 붙이는 **추적용 파라미터**입니다. 방문자가 어떤 채널·캠페인·링크를 타고 들어왔는지 [GA](/topics/ga) 같은 분석 도구가 구분해서 기록할 수 있게 해 줍니다.\n\n## 한 줄 정의\n\nURL 끝에 `?utm_source=...` 형태로 붙여, **유입 경로를 꼬리표로 구분**하는 값.\n\n## 1. 주요 파라미터\n\n| 파라미터 | 의미 | 예시 |\n|----------|------|------|\n| **utm_source** | 트래픽이 온 출처 (필수) | newsletter, kakao, google |\n| **utm_medium** | 전달 방식·매체 유형 (필수) | email, cpc, social |\n| **utm_campaign** | 캠페인 이름 (필수) | edu_2026_winter |\n| **utm_term** | 검색 광고 키워드 (선택) | kubernetes+교육 |\n| **utm_content** | 같은 캠페인 안 링크·소재 구분 (선택) | banner_a, text_link |\n\n## 2. 예시\n\n`https://example.com/course?utm_source=newsletter&utm_medium=email&utm_campaign=edu_2026_winter`\n\n이 링크로 들어온 방문은 GA에서 \"newsletter / email\" 유입, \"edu_2026_winter\" 캠페인으로 집계됩니다.\n\n## 3. 사용 시 주의\n\n- **대소문자를 구분**합니다. `Email`과 `email`은 다른 값으로 집계되므로 소문자로 통일합니다.\n- 팀 안에서 **명명 규칙**(예: 소문자, 밑줄 구분)을 정해 두지 않으면 리포트가 흩어집니다.\n- **사이트 내부 링크에는 쓰지 않습니다.** 내부 이동에 UTM을 붙이면 원래 유입 정보가 덮어써집니다.\n- 링크에 값이 그대로 노출되므로 개인정보나 내부 정보를 넣지 않습니다.\n\n## 관련 용어\n\n- [GA (Google Analytics)](/topics/ga)\n\n## 출처\n\n- [Google Analytics 고객센터 — 맞춤 URL로 캠페인 데이터 수집](https://support.google.com/analytics/answer/10917952)",
+    "related": [
+      "ga"
+    ],
+    "visibility": "published",
+    "createdAt": "2026-12-14T00:00:00.000Z",
+    "updatedAt": "2026-12-14T00:00:00.000Z"
+  },
+  {
+    "id": "ga",
+    "slug": "ga",
+    "title": "GA (Google Analytics)",
+    "category": "topic",
+    "tags": [
+      "topic",
+      "analytics",
+      "marketing",
+      "tracking",
+      "google"
+    ],
+    "sourceUrl": "https://support.google.com/analytics/answer/12159447",
+    "body": "# GA (Google Analytics)\n\n**GA(Google Analytics)**는 웹사이트·앱의 **방문자 행동을 측정·분석**하는 Google의 무료 분석 도구입니다. 현재 표준 버전은 **GA4**이며, 기존 Universal Analytics(UA)는 2023년에 수집이 종료되었습니다.\n\n## 한 줄 정의\n\n방문자가 **어디서 와서(유입), 무엇을 보고(행동), 무엇을 했는지(전환)** 를 측정하는 웹·앱 분석 서비스.\n\n## 1. 핵심 개념 (GA4)\n\n| 개념 | 설명 |\n|------|------|\n| **이벤트(Event)** | 페이지 조회, 클릭, 스크롤, 구매 등 모든 행동을 이벤트 단위로 기록 |\n| **사용자(User)** | 사이트를 방문한 사람(브라우저·기기 기준 식별) |\n| **세션(Session)** | 한 사용자의 연속된 방문 단위 |\n| **전환(Conversion)** | 신청·가입처럼 목표로 지정한 이벤트 (GA4에서는 \"핵심 이벤트\") |\n| **측정 ID** | `G-XXXXXXXXXX` 형태의 식별자. 사이트에 태그를 설치할 때 사용 |\n\n## 2. UTM과의 관계\n\n[UTM](/topics/utm) 파라미터가 붙은 링크로 들어오면 GA가 **소스/매체/캠페인** 값을 읽어 \"트래픽 획득\" 리포트에 채널별로 집계합니다. UTM은 꼬리표이고, GA는 그 꼬리표를 읽어 보여 주는 분석 도구입니다.\n\n## 3. 활용 예시\n\n- 교육 안내 메일·메신저 링크별 **유입 수와 신청 전환율 비교**\n- 어떤 페이지에서 이탈이 많은지 **페이지·퍼널 분석**\n- 캠페인 기간 전후 **방문자 추이 확인**\n\n## 4. 주의 사항\n\n- 개인정보(이메일, 이름 등)를 이벤트·파라미터로 전송하면 안 됩니다.\n- 쿠키 기반 측정이라 동의 거부·광고 차단 도구 사용자는 집계에서 빠질 수 있어 **실제 방문 수보다 적게** 보일 수 있습니다.\n- 데이터 보존 기간과 개인정보 설정은 속성(Property) 설정에서 확인합니다.\n\n## 관련 용어\n\n- [UTM](/topics/utm)\n\n## 출처\n\n- [Google Analytics 고객센터 — GA4 소개](https://support.google.com/analytics/answer/12159447)",
+    "related": [
+      "utm"
+    ],
+    "visibility": "published",
+    "createdAt": "2026-12-14T00:00:00.000Z",
+    "updatedAt": "2026-12-14T00:00:00.000Z"
   }
 ];
