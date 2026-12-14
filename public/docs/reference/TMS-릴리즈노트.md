@@ -7,6 +7,11 @@
 
 ## 2026-12-14
 
+### [신규] feat(skills): tms-admin-routines 프로젝트 스킬 (서버 루틴 3개 읽기 전용)
+
+- feat(skills): tms-admin-routines 프로젝트 스킬 (서버 루틴 3개 읽기 전용)
+- PR #338: https://github.com/cxr542/edu-team-tms/pull/338
+
 ### [신규] feat(glossary): add UTM and GA entries
 
 - feat(glossary): add UTM and GA entries
