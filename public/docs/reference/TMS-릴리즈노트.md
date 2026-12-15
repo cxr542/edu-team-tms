@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-15
+
+### [수정] fix(release-check): 릴리즈노트 누락분 점검이 main 원본을 읽도록 수정
+
+- fix(release-check): 릴리즈노트 누락분 점검이 main 원본을 읽도록 수정
+- PR #340: https://github.com/cxr542/edu-team-tms/pull/340
+
 ## 2026-12-14
 
 ### [수정] fix(lunch): 이번 주 입력창에 항상 보이는 기록 버튼 + Enter 기록
