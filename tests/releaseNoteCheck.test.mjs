@@ -56,10 +56,14 @@ function createRes() {
   };
 }
 
+// 테스트 전용 더미 값 (실제 자격 증명 아님)
+const TEST_GATE_VALUE = 'unit-test-gate';
+const TEST_SESSION_VALUE = 'unit-test-session';
+
 describe('release note check API', () => {
   beforeEach(() => {
-    process.env.TMS_ADMIN_GATE_PASSWORD = 'secret-gate';
-    process.env.TMS_ADMIN_SESSION_SECRET = 'session-secret';
+    process.env.TMS_ADMIN_GATE_PASSWORD = TEST_GATE_VALUE;
+    process.env.TMS_ADMIN_SESSION_SECRET = TEST_SESSION_VALUE;
   });
   afterEach(() => vi.unstubAllGlobals());
 
@@ -83,10 +87,8 @@ describe('release note check API', () => {
   it('returns missing PRs using only GET requests', async () => {
     const recent = new Date().toISOString();
     const fetchMock = vi.fn(async (url) => {
-      if (String(url).startsWith('https://api.github.com/')) {
-        return { ok: true, json: async () => [pr(10, { merged_at: recent }), pr(11, { merged_at: recent })] };
-      }
-      return { ok: true, text: async () => '- PR #10: u' };
+      if (String(url).includes('/contents/')) return { ok: true, text: async () => '- PR #10: u' };
+      return { ok: true, json: async () => [pr(10, { merged_at: recent }), pr(11, { merged_at: recent })] };
     });
     vi.stubGlobal('fetch', fetchMock);
     const res = createRes();
@@ -94,7 +96,10 @@ describe('release note check API', () => {
     expect(res.statusCode).toBe(200);
     expect(res.body.data.missing.map((m) => m.number)).toEqual([11]);
     fetchMock.mock.calls.forEach(([, init]) => expect(init?.method ?? 'GET').toBe('GET'));
-    expect(String(fetchMock.mock.calls[1][0])).toBe(`${ORIGIN}/docs/reference/TMS-릴리즈노트.md`);
+    // 배포본이 아니라 main 의 원본을 읽는다(봇 커밋은 배포를 일으키지 않아 배포본은 한 PR 뒤처진다).
+    expect(String(fetchMock.mock.calls[1][0])).toBe(
+      `https://api.github.com/repos/cxr542/edu-team-tms/contents/${encodeURI('docs/reference-source/TMS-릴리즈노트.md')}?ref=main`,
+    );
   });
 
   it('reports a GitHub rate limit as a 502 with a readable message', async () => {
