@@ -1,6 +1,6 @@
 /**
  * 릴리즈노트 누락분 점검 (읽기 전용). 관리자 세션이 있어야 한다.
- *  - GET : GitHub 의 최근 머지 PR 과 배포된 릴리즈노트 문서를 읽어 누락된 PR 목록을 돌려준다.
+ *  - GET : GitHub 의 최근 머지 PR 과 main 브랜치의 릴리즈노트 원본을 읽어 누락된 PR 목록을 돌려준다.
  * 어떤 데이터도 쓰거나 바꾸지 않는다. GitHub 는 공개 저장소를 읽기만 하며,
  * GITHUB_TOKEN 환경 변수가 있으면 호출 한도를 늘리는 데에만 쓴다(없어도 동작).
  */
@@ -8,7 +8,9 @@ import { canUseAdminWrite } from './adminWriteGuard.js';
 import { findMissingReleaseNotes } from '../../src/utils/releaseNoteCheck.js';
 
 const REPO = 'cxr542/edu-team-tms';
-const NOTE_PATH = '/docs/reference/TMS-릴리즈노트.md';
+// 배포본(/docs/reference)이 아니라 main 의 원본을 본다. 봇 커밋(docs(release))은 배포를 다시 일으키지 않아
+// 배포본은 항상 한 PR 뒤처지기 때문이다.
+const NOTE_PATH = 'docs/reference-source/TMS-릴리즈노트.md';
 const FETCH_TIMEOUT_MS = 8000;
 
 function json(res, status, body) {
@@ -30,9 +32,6 @@ export async function handleReleaseNoteCheck(req, res) {
     return json(res, 405, { ok: false, status: 'error', message: 'method not allowed' });
   }
 
-  // referer 의 origin 은 canUseAdminWrite 가 허용 목록으로 이미 검증했다.
-  const origin = new URL(String(req.headers?.referer || req.headers?.origin)).origin;
-
   try {
     const headers = { Accept: 'application/vnd.github+json', 'User-Agent': 'edu-tms-release-note-check' };
     const token = String(process.env.GITHUB_TOKEN || '').trim();
@@ -42,7 +41,9 @@ export async function handleReleaseNoteCheck(req, res) {
       fetchWithTimeout(`https://api.github.com/repos/${REPO}/pulls?state=closed&sort=updated&direction=desc&per_page=100`, {
         headers,
       }),
-      fetchWithTimeout(`${origin}${NOTE_PATH}`),
+      fetchWithTimeout(`https://api.github.com/repos/${REPO}/contents/${encodeURI(NOTE_PATH)}?ref=main`, {
+        headers: { ...headers, Accept: 'application/vnd.github.raw+json' },
+      }),
     ]);
 
     if (!prRes.ok) {
