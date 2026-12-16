@@ -778,7 +778,7 @@ function LunchSidePanel({
             const text = d.visit ? visitLabel(d.visit) : d.isToday ? '?' : '–';
             // 메뉴를 적은 날은 식당 이름을 작게 덧붙인다
             const place = d.visit?.menu && d.visit.menu !== d.visit.spotName ? d.visit.spotName : '';
-            // 서버는 오늘~6일 전까지만 기록·삭제를 받는다. 그보다 앞 주는 보기만.
+            // 서버는 지난주 월요일~오늘까지만 기록·삭제를 받는다. 그보다 앞 주는 보기만.
             const editable = canEdit && d.canBackfill;
             return (
               <li
@@ -846,7 +846,7 @@ function LunchSidePanel({
           <p className="lunch-side__hint">서버 기록을 불러오지 못해 이 브라우저 기록으로 보여줘요.</p>
         )}
         {serverReady && anyEditable && !openDay && (
-          <p className="lunch-side__hint">칸을 누르면 그 날 점심을 바로 기록해요. (최근 7일)</p>
+          <p className="lunch-side__hint">칸을 누르면 그 날 점심을 바로 기록해요. (지난주 월요일부터)</p>
         )}
         {serverReady && canEdit && !anyEditable && (
           <p className="lunch-side__hint">지난 기록은 보기만 할 수 있어요.</p>

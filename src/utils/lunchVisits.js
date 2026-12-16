@@ -19,8 +19,17 @@ function formatDay(date) {
   return date.toISOString().slice(0, 10);
 }
 
-/** 이번 주 칸에서 기록을 고칠 수 있는 날 수(서버와 같은 규칙: 오늘~6일 전) */
-export const BACKFILL_DAYS = 6;
+/**
+ * 기록을 고칠 수 있는 가장 이른 날: 지난주 월요일(서버와 같은 규칙).
+ * 주말은 지나간 주를 '이번 주'로 보므로 일요일도 그 주의 월요일을 기준으로 한다.
+ * @param {string} todayKey
+ */
+export function earliestEditableDay(todayKey) {
+  const today = parseDay(todayKey);
+  const dow = today.getUTCDay();
+  const offsetToMonday = dow === 0 ? 6 : dow - 1;
+  return formatDay(new Date(today.getTime() - (offsetToMonday + 7) * DAY_MS));
+}
 
 /**
  * 오늘이 속한 주의 월~금. 주말이면 다가오는 주가 아니라 지나간 주를 보여준다.
@@ -34,7 +43,7 @@ export function buildWeekView(todayKey, visits = [], weekOffset = 0) {
   const dow = today.getUTCDay(); // 0 일 ~ 6 토
   const offsetToMonday = dow === 0 ? 6 : dow - 1;
   const monday = new Date(today.getTime() - offsetToMonday * DAY_MS + weekOffset * 7 * DAY_MS);
-  const earliestEditable = formatDay(new Date(today.getTime() - BACKFILL_DAYS * DAY_MS));
+  const earliestEditable = earliestEditableDay(todayKey);
   const byDay = new Map(visits.map((v) => [v.day, v]));
 
   return WEEKDAY_LABELS.map((label, i) => {

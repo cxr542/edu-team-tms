@@ -52,7 +52,7 @@ export function useLunchVisits() {
     };
   }, []);
 
-  /** 점심을 기록(기본 오늘, day 로 지난 6일 안의 날짜). 같은 날이면 바꾼다. 실패하면 { ok:false, message } */
+  /** 점심을 기록(기본 오늘, day 로 지난주 월요일부터 오늘까지의 날짜). 같은 날이면 바꾼다. 실패하면 { ok:false, message } */
   const recordToday = useCallback(
     async (spot, day) => {
       if (status !== 'ready') return { ok: false, message: '서버 기록을 쓸 수 없습니다.' };

@@ -137,12 +137,12 @@ describe('regularsByMember / regularOwners', () => {
 });
 
 describe('buildWeekView weekOffset / weekTitle', () => {
-  it('이전 주로 옮기고, 고칠 수 있는 날(오늘~6일 전)을 표시한다', async () => {
+  it('이전 주로 옮기고, 고칠 수 있는 날(지난주 월요일~오늘)을 표시한다', async () => {
     const { buildWeekView, weekTitle } = await import('../src/utils/lunchVisits.js');
     // 2026-11-30(월) 기준
     const prev = buildWeekView('2026-11-30', [{ day: '2026-11-27', spotId: 'a', spotName: '순대실록' }], -1);
     expect(prev.map((d) => d.key)).toEqual(['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27']);
-    expect(prev.map((d) => d.canBackfill)).toEqual([false, true, true, true, true]);
+    expect(prev.map((d) => d.canBackfill)).toEqual([true, true, true, true, true]);
     expect(prev[4].visit.spotName).toBe('순대실록');
     expect(weekTitle(prev, -1)).toEqual({ name: '지난주', range: '11/23–11/27' });
 
@@ -213,5 +213,17 @@ describe('menuPriceLevels', () => {
     expect(levels.has('와퍼')).toBe(false);
     expect(priceBandLabel(2)).toBe('식대 초과');
     expect(priceBandLabel(0)).toBe('');
+  });
+});
+
+describe('earliestEditableDay', () => {
+  it('지난주 월요일이고, 주말에도 지나간 주 기준이다', async () => {
+    const { earliestEditableDay } = await import('../src/utils/lunchVisits.js');
+    expect(earliestEditableDay('2026-12-14')).toBe('2026-12-07'); // 월
+    expect(earliestEditableDay('2026-12-16')).toBe('2026-12-07'); // 수
+    expect(earliestEditableDay('2026-12-18')).toBe('2026-12-07'); // 금
+    expect(earliestEditableDay('2026-12-19')).toBe('2026-12-07'); // 토
+    expect(earliestEditableDay('2026-12-20')).toBe('2026-12-07'); // 일
+    expect(earliestEditableDay('2026-12-21')).toBe('2026-12-14'); // 다음 월
   });
 });

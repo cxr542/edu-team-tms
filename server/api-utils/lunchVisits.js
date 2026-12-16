@@ -4,8 +4,8 @@
  * - GET     요청한 화면 주소의 구성원 기록을 최근 순으로 돌려준다(기본 120일).
  *           ?scope=team 이면 팀 전체(구성원 코드 포함) 기록을 준다 — 서로의 단골을 보여주는 용도(기본 30일).
  * - POST    점심을 기록한다(기본 오늘, 한국 시간). 하루 한 곳이라 같은 날 다시 보내면 바꾼다.
- *           몸통 day(YYYY-MM-DD)로 지난 6일 안의 날짜도 고를 수 있다(빠뜨린 날 채우기). 미래는 거절.
- * - DELETE  기록을 지운다(기본 오늘, ?day= 로 지난 6일 안의 날짜).
+ *           몸통 day(YYYY-MM-DD)로 지난주 월요일부터 오늘까지의 날짜도 고를 수 있다(빠뜨린 날 채우기). 미래는 거절.
+ * - DELETE  기록을 지운다(기본 오늘, ?day= 로 지난주 월요일부터 오늘까지의 날짜).
  *
  * 구성원은 Referer 주소(/yhkim, /wschoi, /hyshin)로만 정한다. 몸통의 구성원 값은 받지 않는다.
  * Origin/Referer 는 인증이 아니다. 점심 기록이라 이 약한 검사로 충분하다고 보고, 관리자 화면(/admin)은
@@ -20,7 +20,6 @@ export const LUNCH_VISITS_TABLE = 'lunch_visits';
 const DEFAULT_DAYS = 120;
 const MAX_DAYS = 400;
 const LIMITS = { spotId: 200, spotName: 120, category: 40, menu: 60 };
-const BACKFILL_DAYS = 6;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const COLUMNS = 'member_code, visited_on, spot_id, spot_name, category, menu, price_level, updated_at';
 
@@ -43,12 +42,20 @@ export function kstDayKey(now = new Date()) {
   return new Date(now.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
-/** 요청한 날짜가 오늘~지난 6일 안이면 그 날짜, 비었으면 오늘, 아니면 null */
+/** 고칠 수 있는 가장 이른 날: 지난주 월요일(주말은 지나간 주를 이번 주로 본다 — 화면과 같은 규칙) */
+function earliestEditableDay(todayKey) {
+  const today = new Date(`${todayKey}T00:00:00.000Z`);
+  const dow = today.getUTCDay();
+  const offsetToMonday = dow === 0 ? 6 : dow - 1;
+  return new Date(today.getTime() - (offsetToMonday + 7) * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+/** 요청한 날짜가 지난주 월요일~오늘이면 그 날짜, 비었으면 오늘, 아니면 null */
 function resolveDay(raw, now) {
   const today = kstDayKey(now);
   if (raw == null || raw === '') return today;
   if (typeof raw !== 'string' || !DAY_RE.test(raw)) return null;
-  const earliest = kstDayKey(new Date(now.getTime() - BACKFILL_DAYS * 24 * 60 * 60 * 1000));
+  const earliest = earliestEditableDay(today);
   return raw >= earliest && raw <= today ? raw : null;
 }
 
@@ -149,7 +156,7 @@ async function recordVisit(req, res, client, now) {
   }
 
   const day = resolveDay(body.day, now);
-  if (!day) return fail(res, 400, 'invalid', `오늘부터 ${BACKFILL_DAYS}일 전까지만 기록할 수 있습니다.`);
+  if (!day) return fail(res, 400, 'invalid', '지난주 월요일부터 오늘까지만 기록할 수 있습니다.');
   const fields = { spot_id: spotId, spot_name: spotName, category, menu, price_level: priceLevel, updated_at: now.toISOString() };
 
   const { data: existing, error: findError } = await client
@@ -177,7 +184,7 @@ async function clearDay(req, res, client, now) {
   if (!memberCode) return undefined;
   const url = new URL(req.url || '/', 'http://local');
   const day = resolveDay(url.searchParams.get('day'), now);
-  if (!day) return fail(res, 400, 'invalid', `오늘부터 ${BACKFILL_DAYS}일 전까지만 지울 수 있습니다.`);
+  if (!day) return fail(res, 400, 'invalid', '지난주 월요일부터 오늘까지만 지울 수 있습니다.');
   const { error } = await client
     .from(LUNCH_VISITS_TABLE)
     .delete()
