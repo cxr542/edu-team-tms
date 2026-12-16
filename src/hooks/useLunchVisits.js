@@ -61,6 +61,7 @@ export function useLunchVisits() {
         spotName: spot.name,
         category: spot.category || '',
         menu: spot.menu || '',
+        priceLevel: spot.priceLevelOnVisit || 0,
         ...(day ? { day } : {}),
       });
       if (!r.ok) return r;

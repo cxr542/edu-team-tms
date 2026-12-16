@@ -59,7 +59,9 @@ import {
   REGULAR_MIN_VISITS,
   regularOwners,
   regularsByMember,
+  menuPriceLevels,
   menuSuggestionsFor,
+  priceBandLabel,
   topVisitedSpots,
   visitLabel,
   visitsFromLegacyHistory,
@@ -438,6 +440,7 @@ function WeekDayPicker({ day, catalog, top, visits = [], busy, onRecord, onClear
   const [menu, setMenu] = useState(''); // 메뉴명(주): 예) 김치찌개
   const [query, setQuery] = useState(''); // 식당(선택): 찾기·직접 입력
   const [picked, setPicked] = useState(null); // 고른 식당 — 메뉴 후보를 보여준다
+  const [band, setBand] = useState(0); // 그날 메뉴 가격: 0 미선택 · 1 식대 이내 · 2 초과
   const inputRef = useRef(null);
 
   useEffect(() => {
@@ -493,12 +496,18 @@ function WeekDayPicker({ day, catalog, top, visits = [], busy, onRecord, onClear
   }, [picked, q, pool, options]);
   const hintChoices = useMemo(() => (hinted ? menuSuggestionsFor(hinted, visits) : []), [hinted, visits]);
   // 바로 기록할 대상: 좁혀진 식당 → 직접 적은 식당·메뉴 순. Enter 키와 「기록」 버튼이 같이 쓴다.
+  const pickedLevels = useMemo(() => (picked ? menuPriceLevels(picked, visits) : new Map()), [picked, visits]);
+  const hintedLevels = useMemo(() => (hinted ? menuPriceLevels(hinted, visits) : new Map()), [hinted, visits]);
+  const levelOf = (levels, m) => levels.get(String(m).replace(/\s+/g, '').toLowerCase()) || 0;
+  // 가격은 식당이 아니라 메뉴 기준: 직접 고른 값이 먼저, 없으면 팀이 그 메뉴에 적어 둔 값을 쓴다
+  const rec = (spot, m, levels) =>
+    onRecord({ ...spot, menu: m, priceLevelOnVisit: band || (levels ? levelOf(levels, m) : 0) });
   const quick = hinted ? { ...hinted, menu: menuText } : manualSpot;
   const quickLabel = hinted ? (menuText ? `${menuText} · ${hinted.name}` : hinted.name) : manualLabel;
   const submitQuick = (e) => {
     if (e.key !== 'Enter' || e.nativeEvent?.isComposing || !quick || busy) return;
     e.preventDefault();
-    onRecord(quick);
+    rec(quick, quick.menu || '', hintedLevels);
   };
 
   const [, mm, dd] = day.key.split('-');
@@ -528,6 +537,23 @@ function WeekDayPicker({ day, catalog, top, visits = [], busy, onRecord, onClear
         aria-label="메뉴"
         onKeyDown={submitQuick}
       />
+      <div className="lunch-daypick__band" role="group" aria-label="식대 구간(선택)">
+        <span>식대</span>
+        {[
+          [1, '13,000원 이내'],
+          [2, '초과'],
+        ].map(([v, label]) => (
+          <button
+            key={v}
+            type="button"
+            className={band === v ? 'is-on' : ''}
+            aria-pressed={band === v}
+            onClick={() => setBand((b) => (b === v ? 0 : v))}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       {picked ? (
         <div className="lunch-daypick__picked">
           <div className="lunch-daypick__picked-head">
@@ -546,9 +572,14 @@ function WeekDayPicker({ day, catalog, top, visits = [], busy, onRecord, onClear
                     type="button"
                     className={m === menuText ? 'is-on' : ''}
                     disabled={busy}
-                    onClick={() => onRecord({ ...picked, menu: m })}
+                    onClick={() => rec(picked, m, pickedLevels)}
                   >
                     {m}
+                    {levelOf(pickedLevels, m) > 0 && (
+                      <small className={`lunch-daypick__tag is-l${levelOf(pickedLevels, m)}`}>
+                        {levelOf(pickedLevels, m) === 1 ? '이내' : '초과'}
+                      </small>
+                    )}
                   </button>
                 </li>
               ))}
@@ -560,7 +591,7 @@ function WeekDayPicker({ day, catalog, top, visits = [], busy, onRecord, onClear
             type="button"
             className="lunch-daypick__go"
             disabled={busy}
-            onClick={() => onRecord({ ...picked, menu: menuText })}
+            onClick={() => rec(picked, menuText, pickedLevels)}
           >
             {menuText ? `「${menuText}」로 기록` : '식당만 기록'}
           </button>
@@ -588,7 +619,7 @@ function WeekDayPicker({ day, catalog, top, visits = [], busy, onRecord, onClear
             {!options.length && !q && !manualSpot && <li className="lunch-daypick__empty">등록된 식당이 아직 없어요.</li>}
           </ul>
           {quick && (
-            <button type="button" className="lunch-daypick__go" disabled={busy} onClick={() => onRecord(quick)}>
+            <button type="button" className="lunch-daypick__go" disabled={busy} onClick={() => rec(quick, quick.menu || '', hintedLevels)}>
               「{quickLabel}」로 기록
             </button>
           )}
@@ -600,8 +631,13 @@ function WeekDayPicker({ day, catalog, top, visits = [], busy, onRecord, onClear
               <ul className="lunch-daypick__chips" aria-label={`${hinted.name} 메뉴`}>
                 {hintChoices.map((m) => (
                   <li key={m}>
-                    <button type="button" disabled={busy} onClick={() => onRecord({ ...hinted, menu: m })}>
+                    <button type="button" disabled={busy} onClick={() => rec(hinted, m, hintedLevels)}>
                       {m}
+                      {levelOf(hintedLevels, m) > 0 && (
+                        <small className={`lunch-daypick__tag is-l${levelOf(hintedLevels, m)}`}>
+                          {levelOf(hintedLevels, m) === 1 ? '이내' : '초과'}
+                        </small>
+                      )}
                     </button>
                   </li>
                 ))}
@@ -753,12 +789,26 @@ function LunchSidePanel({
                     aria-expanded={openKey === d.key}
                     onClick={() => setOpenKey((k) => (k === d.key ? null : d.key))}
                   >
-                    <span className="lunch-week__menu">{text}</span>
+                    <span className="lunch-week__menu">
+                      {text}
+                      {d.visit?.priceLevel > 0 && (
+                        <em className={`lunch-week__band is-l${d.visit.priceLevel}`}>
+                          {d.visit.priceLevel === 1 ? '이내' : '초과'}
+                        </em>
+                      )}
+                    </span>
                     {place && <small className="lunch-week__place">{place}</small>}
                   </button>
                 ) : (
                   <span className="lunch-week__spot" title={visitTitle(d.visit)}>
-                    <span className="lunch-week__menu">{text}</span>
+                    <span className="lunch-week__menu">
+                      {text}
+                      {d.visit?.priceLevel > 0 && (
+                        <em className={`lunch-week__band is-l${d.visit.priceLevel}`}>
+                          {d.visit.priceLevel === 1 ? '이내' : '초과'}
+                        </em>
+                      )}
+                    </span>
                     {place && <small className="lunch-week__place">{place}</small>}
                   </span>
                 )}

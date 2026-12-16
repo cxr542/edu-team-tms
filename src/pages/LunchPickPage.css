@@ -1826,3 +1826,49 @@
 .lunch-daypick__hint p strong {
   color: var(--lunch-ink);
 }
+
+/* 식대 구간(13,000원 이내 / 초과) — 메뉴 기준 선택 */
+.lunch-daypick__band {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0.35rem 0;
+  font-size: 0.75rem;
+  color: var(--lunch-muted);
+}
+
+.lunch-daypick__band button {
+  padding: 0.2rem 0.55rem;
+  border: 1px solid var(--lunch-border);
+  border-radius: 999px;
+  background: #fff;
+  font: inherit;
+  font-size: 0.75rem;
+  color: var(--lunch-ink);
+  cursor: pointer;
+}
+
+.lunch-daypick__band button.is-on {
+  border-color: var(--primary);
+  background: var(--primary-glow);
+  color: var(--primary-focus);
+  font-weight: 600;
+}
+
+.lunch-daypick__tag,
+.lunch-week__band {
+  margin-left: 0.3rem;
+  padding: 0 0.3rem;
+  border-radius: 4px;
+  background: #eef2f7;
+  font-size: 0.62rem;
+  font-style: normal;
+  font-weight: 600;
+  color: var(--lunch-muted);
+}
+
+.lunch-daypick__tag.is-l2,
+.lunch-week__band.is-l2 {
+  background: #fdf1e1;
+  color: #9a5b00;
+}
