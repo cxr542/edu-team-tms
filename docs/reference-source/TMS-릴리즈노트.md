@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-16
+
+### [신규] feat(lunch): 점심 기록에 메뉴별 식대 이내/초과 선택
+
+- feat(lunch): 점심 기록에 메뉴별 식대 이내/초과 선택
+- PR #341: https://github.com/cxr542/edu-team-tms/pull/341
+
 ## 2026-12-15
 
 ### [수정] fix(release-check): 릴리즈노트 누락분 점검이 main 원본을 읽도록 수정
