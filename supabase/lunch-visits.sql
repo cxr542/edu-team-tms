@@ -18,6 +18,10 @@ create table if not exists public.lunch_visits (
 alter table public.lunch_visits
   add column if not exists menu text not null default '' check (char_length(menu) <= 60);
 
+-- 그날 메뉴가 13,000원 이내(1)인지 초과(2)인지. 0 은 적지 않음. 식당이 아니라 그날 기록(메뉴) 단위로 저장한다.
+alter table public.lunch_visits
+  add column if not exists price_level smallint not null default 0 check (price_level in (0, 1, 2));
+
 create index if not exists lunch_visits_member_day_idx
   on public.lunch_visits (member_code, visited_on desc);
 

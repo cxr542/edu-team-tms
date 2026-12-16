@@ -195,3 +195,23 @@ describe('menuSuggestionsFor', () => {
     expect(menuSuggestionsFor({ name: 'x', menuHints: ['a', 'b', 'c'] }, [], 2)).toEqual(['a', 'b']);
   });
 });
+
+describe('menuPriceLevels', () => {
+  it('같은 식당이어도 메뉴별로 따로, 최근 기록 값으로 정한다', async () => {
+    const { menuPriceLevels, priceBandLabel } = await import('../src/utils/lunchVisits.js');
+    const visits = [
+      { day: '2026-12-01', spotName: '은화수', menu: '육회비빔밥', priceLevel: 2 },
+      { day: '2026-12-03', spotName: '은화수', menu: '육회 비빔밥', priceLevel: 1 },
+      { day: '2026-12-02', spotName: '은화수', menu: '국밥', priceLevel: 1 },
+      { day: '2026-12-02', spotName: '은화수', menu: '수육', priceLevel: 0 },
+      { day: '2026-12-02', spotName: '버거킹', menu: '와퍼', priceLevel: 2 },
+    ];
+    const levels = menuPriceLevels({ name: '은화수' }, visits);
+    expect(levels.get('육회비빔밥')).toBe(1);
+    expect(levels.get('국밥')).toBe(1);
+    expect(levels.has('수육')).toBe(false);
+    expect(levels.has('와퍼')).toBe(false);
+    expect(priceBandLabel(2)).toBe('식대 초과');
+    expect(priceBandLabel(0)).toBe('');
+  });
+});

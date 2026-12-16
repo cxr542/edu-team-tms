@@ -1,6 +1,6 @@
 /**
  * 점심 방문 기록(서버 lunch_visits) 가공 — 이번 주 보기, 자주 간 곳.
- * @typedef {{ day: string, spotId: string, spotName: string, category?: string, menu?: string }} LunchVisit
+ * @typedef {{ day: string, spotId: string, spotName: string, category?: string, menu?: string, priceLevel?: number }} LunchVisit
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -193,7 +193,30 @@ export function visitLabel(visit) {
 /** 마우스를 올렸을 때 보이는 자세한 이름 — '메뉴 · 식당' */
 export function visitTitle(visit) {
   if (!visit) return '';
-  return visit.menu && visit.menu !== visit.spotName ? `${visit.menu} · ${visit.spotName}` : visit.spotName;
+  const base = visit.menu && visit.menu !== visit.spotName ? `${visit.menu} · ${visit.spotName}` : visit.spotName;
+  const band = priceBandLabel(visit.priceLevel);
+  return band ? `${base} (${band})` : base;
+}
+
+/** 1 → '식대 이내', 2 → '식대 초과', 그 밖에는 빈 문자열 */
+export function priceBandLabel(level) {
+  return level === 1 ? '식대 이내' : level === 2 ? '식대 초과' : '';
+}
+
+/**
+ * 식당이 아니라 메뉴 기준으로, 팀이 적은 가격 구간(최근 기록 우선). 같은 식당의 다른 메뉴는 섞지 않는다.
+ * @returns {Map<string, number>} 메뉴 이름(공백 무시) → 1 | 2
+ */
+export function menuPriceLevels(spot, visits) {
+  const key = normalizeName(spot?.name);
+  const latest = new Map();
+  for (const v of visits || []) {
+    if (!v.menu || !(v.priceLevel === 1 || v.priceLevel === 2) || normalizeName(v.spotName) !== key) continue;
+    const mk = normalizeName(v.menu);
+    const cur = latest.get(mk);
+    if (!cur || v.day > cur.day) latest.set(mk, { day: v.day, level: v.priceLevel });
+  }
+  return new Map([...latest].map(([k, v]) => [k, v.level]));
 }
 
 /**
