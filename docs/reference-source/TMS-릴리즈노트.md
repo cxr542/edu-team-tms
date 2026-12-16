@@ -7,6 +7,11 @@
 
 ## 2026-12-16
 
+### [수정] fix(lunch): 기록한 칸을 열면 메뉴·식당·식대 구간이 채워져 보이게
+
+- fix(lunch): 기록한 칸을 열면 메뉴·식당·식대 구간이 채워져 보이게
+- PR #343: https://github.com/cxr542/edu-team-tms/pull/343
+
 ### [수정] fix(lunch): 안 쓰는 import 제거(린트 오류)
 
 - fix(lunch): 안 쓰는 import 제거(린트 오류)
