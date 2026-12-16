@@ -118,19 +118,20 @@ describe('/api/lunch-visits', () => {
     expect(list.body.visits.map((v) => v.day)).toEqual(['2026-11-25']);
   });
 
-  it('POST day 로 지난 6일 안의 날짜를 채울 수 있고, 미래·너무 오래된 날짜·형식 오류는 400', async () => {
+  it('POST day 로 지난주 월요일부터 오늘까지의 날짜를 채울 수 있고, 미래·너무 오래된 날짜·형식 오류는 400', async () => {
     const db = makeFakeSupabase({ lunch_visits: [] });
     const post = (day) =>
       call(db, { method: 'POST', headers: member('yhkim'), body: { spotId: 's1', spotName: '백반마을', day } });
     const ok = await post('2026-11-24');
     expect(ok.statusCode).toBe(200);
     expect(ok.body.visit.day).toBe('2026-11-24');
-    expect((await post('2026-11-20')).statusCode).toBe(200); // 6일 전
-    expect((await post('2026-11-19')).statusCode).toBe(400); // 7일 전
+    expect((await post('2026-11-20')).statusCode).toBe(200);
+    expect((await post('2026-11-16')).statusCode).toBe(200); // 지난주 월요일(오늘 11/26 목)
+    expect((await post('2026-11-15')).statusCode).toBe(400); // 그 전 일요일
     expect((await post('2026-11-27')).statusCode).toBe(400); // 내일
     expect((await post('11/24')).statusCode).toBe(400);
     const list = await call(db, { method: 'GET', headers: member('yhkim') });
-    expect(list.body.visits.map((v) => v.day)).toEqual(['2026-11-24', '2026-11-20']);
+    expect(list.body.visits.map((v) => v.day)).toEqual(['2026-11-24', '2026-11-20', '2026-11-16']);
   });
 
   it('DELETE ?day= 로 그 날 기록만 지운다', async () => {
