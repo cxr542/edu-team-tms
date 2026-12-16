@@ -7,6 +7,11 @@
 
 ## 2026-12-16
 
+### [수정] fix(lunch): 안 쓰는 import 제거(린트 오류)
+
+- fix(lunch): 안 쓰는 import 제거(린트 오류)
+- PR #342: https://github.com/cxr542/edu-team-tms/pull/342
+
 ### [신규] feat(lunch): 점심 기록에 메뉴별 식대 이내/초과 선택
 
 - feat(lunch): 점심 기록에 메뉴별 식대 이내/초과 선택
