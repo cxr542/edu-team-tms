@@ -61,7 +61,6 @@ import {
   regularsByMember,
   menuPriceLevels,
   menuSuggestionsFor,
-  priceBandLabel,
   topVisitedSpots,
   visitLabel,
   visitsFromLegacyHistory,
