@@ -436,10 +436,18 @@ function AltMini({ spot, busy, regular = false, onChoose, onExclude }) {
 /** C안 오른쪽 — 이번 주 점심 · 자주 간 곳 */
 /** 이번 주 칸을 눌렀을 때 그 날 점심을 바로 고르는 작은 창 */
 function WeekDayPicker({ day, catalog, top, visits = [], busy, onRecord, onClear, onClose }) {
-  const [menu, setMenu] = useState(''); // 메뉴명(주): 예) 김치찌개
+  // 이미 기록한 날을 열면 적어 둔 메뉴·식당·식대 구간으로 시작한다(고쳐 쓰기 쉽게)
+  const prev = day.visit;
+  const [menu, setMenu] = useState(prev?.menu || ''); // 메뉴명(주): 예) 김치찌개
   const [query, setQuery] = useState(''); // 식당(선택): 찾기·직접 입력
-  const [picked, setPicked] = useState(null); // 고른 식당 — 메뉴 후보를 보여준다
-  const [band, setBand] = useState(0); // 그날 메뉴 가격: 0 미선택 · 1 식대 이내 · 2 초과
+  const [picked, setPicked] = useState(() => {
+    // 메뉴만 적은 기록(menu:...)은 식당이 없다
+    if (!prev || String(prev.spotId).startsWith('menu:')) return null;
+    return (
+      catalog.find((c) => c.id === prev.spotId) || { id: prev.spotId, name: prev.spotName, category: prev.category || '' }
+    );
+  }); // 고른 식당 — 메뉴 후보를 보여준다
+  const [band, setBand] = useState(prev?.priceLevel === 1 || prev?.priceLevel === 2 ? prev.priceLevel : 0); // 그날 메뉴 가격: 0 미선택 · 1 식대 이내 · 2 초과
   const inputRef = useRef(null);
 
   useEffect(() => {
