@@ -62,12 +62,6 @@ npx vercel blob put ledger/live-latest.json ./ledger-live.json --pathname ledger
 |------|------|------|
 | `BLOB_READ_WRITE_TOKEN` | ✅ (Blob 연결 시 자동) | 스냅샷 read/write |
 | `KAKAO_REST_API_KEY` | ✅ | 점심 메뉴 API |
-| `CONFLUENCE_EMAIL` | 강의일지 사용 시 | Atlassian 계정 이메일 (Basic auth) |
-| `CONFLUENCE_API_TOKEN` | 강의일지 사용 시 | Atlassian API token (서버 전용) |
-| `CONFLUENCE_LECTURE_FOLDER_ID` | 선택 | 기본 `1867843025` (`02. 강의일지 폴더`) |
-| `CONFLUENCE_LECTURE_PARENT_TYPE` | 선택 | 기본 `folder` |
-| `CONFLUENCE_BASE_URL` | 선택 | 기본 `https://okestro.atlassian.net` |
-| `CONFLUENCE_SPACE_KEY` | 선택 | 기본 `rDzwjbV6p8qL` |
 | `LEDGER_PUBLISH_SECRET` | 선택 | 서버 자동화용 장부 POST 추가 인증 (`VITE_*` 클라이언트 변수로 노출하지 않음) |
 | `VITE_TMS_ORIGIN` | 권장 | `https://edu-team-tms-ten.vercel.app` |
 | `TMS_PUBLISH_ALLOWED_ORIGINS` | 조건부 | 새 운영·프리뷰·커스텀 origin 추가 시 (쉼표 구분) |
