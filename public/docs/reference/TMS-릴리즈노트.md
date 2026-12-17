@@ -7,6 +7,11 @@
 
 ## 2026-12-17
 
+### [신규] feat(lunch): 오늘 점심 카드에 먹은 메뉴를 제목으로, 식당·식대 구간은 아래에
+
+- feat(lunch): 오늘 점심 카드에 먹은 메뉴를 제목으로, 식당·식대 구간은 아래에
+- PR #347: https://github.com/cxr542/edu-team-tms/pull/347
+
 ### [기타] 미사용 Confluence 강의일지 프록시 제거
 
 - 미사용 Confluence 강의일지 프록시 제거
