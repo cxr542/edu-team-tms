@@ -320,6 +320,9 @@ function PickHero({ spot, todayVisit, busy, regular = false, onChoose, onReroll,
   const visual = getCategoryVisual(priced.category, priced.tags);
   const chosen = todayVisit?.spotId === spot.id;
   const menu = spotMenuLine(priced);
+  // 오늘 점심으로 기록한 뒤에는 '먹은 메뉴'가 주인공: 메뉴를 크게, 식당을 아래에, 식대 구간은 그날 기록 기준
+  const eaten = chosen && todayVisit?.menu && todayVisit.menu !== priced.name ? todayVisit.menu : '';
+  const visitLevel = chosen && (todayVisit.priceLevel === 1 || todayVisit.priceLevel === 2) ? todayVisit.priceLevel : 0;
 
   return (
     <article className={`lunch-hero${chosen ? ' is-chosen' : ''}`} style={{ '--lunch-card-accent': visual.accent }}>
@@ -332,7 +335,7 @@ function PickHero({ spot, todayVisit, busy, regular = false, onChoose, onReroll,
           {chosen ? '오늘 점심으로 골랐어요' : '오늘의 픽'}
         </p>
         <h2 className="lunch-hero__name">
-          {priced.name}
+          {eaten || priced.name}
           {regular && <RegularBadge label={regular} />}
           {priced.source === 'custom' && <span className="lunch-pill lunch-pill--soft">이 브라우저</span>}
           {priced.source === 'team' && (
@@ -340,11 +343,20 @@ function PickHero({ spot, todayVisit, busy, regular = false, onChoose, onReroll,
           )}
           {priced.source === 'kakao' && <span className="lunch-pill lunch-pill--soft">주변</span>}
         </h2>
+        {eaten && <p className="lunch-hero__place">{priced.name}</p>}
         <p className="lunch-hero__meta">{spotMetaLine(priced)}</p>
-        <div className="lunch-hero__menu">
-          <PricePill level={priced.priceLevel} />
-          {menu && <span>{menu}</span>}
-        </div>
+        {chosen ? (
+          visitLevel > 0 && (
+            <div className="lunch-hero__menu">
+              <PricePill level={visitLevel} />
+            </div>
+          )
+        ) : (
+          <div className="lunch-hero__menu">
+            <PricePill level={priced.priceLevel} />
+            {menu && <span>{menu}</span>}
+          </div>
+        )}
         {priced.teamNote && <p className="lunch-hero__note">“{priced.teamNote}”</p>}
         {priced.tags?.length > 0 && (
           <div className="lunch-hero__tags">
