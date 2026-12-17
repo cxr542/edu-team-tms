@@ -13,7 +13,7 @@
 | KPI 리포트 | `module=kpi-report` | **팀장** 월간·분기·연간 리포트 (`view=monthly\|quarterly\|annual`) |
 | 클라우드 챗봇 | `module=cloud-chatbot` | **팀장 전용 · 실험** (Render iframe) |
 | 강의 가이드 | `module=lecture-guide` | **사용자 업무** · 제품별 시연·구성 가이드 모음 (예전 참고문서 안의 강의 가이드) |
-| 강의일지 | `module=lecture-journal` | **사용자 업무** · Confluence 「02. 강의일지 폴더」목록 · 본문은 Confluence |
+| 강의일지 | `module=lecture-journal` | **사용자 업무** · 메뉴를 누르면 OKSS 「02. 강의일지 폴더」가 새 탭으로 열림 |
 
 ## URL 스코프 (로그인 없이 북마크)
 
