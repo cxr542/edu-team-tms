@@ -1872,3 +1872,11 @@
   background: #fdf1e1;
   color: #9a5b00;
 }
+
+/* 오늘 먹은 메뉴를 제목으로 쓸 때 그 아래 식당 이름 */
+.lunch-hero__place {
+  margin: 0.1rem 0 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--lunch-muted);
+}
