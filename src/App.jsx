@@ -52,7 +52,6 @@ import {
 } from './utils/ledgerCopy';
 import { isViewerMode, formatPublishedAt } from './utils/appMode';
 import { URL_ACCESS_ADMIN } from './constants/teamAccess';
-import { findKpiMember } from './constants/kpiMembers';
 import { isAdminGateUnlocked } from './constants/adminGate';
 import { parseAppRoute } from './utils/appRoute';
 import AdminGatePage from './components/AdminGatePage';
@@ -1034,10 +1033,7 @@ export default function App() {
       ) : displayModule === 'lunch' ? (
         <LunchPickPage />
       ) : displayModule === 'lecture-journal' ? (
-        <LectureJournalPage
-          canCopy={!isViewer && (teamAccess.isMemberScope || isAdminEditAccess)}
-          defaultAuthor={findKpiMember(teamAccess.scopedMember)?.displayName || ''}
-        />
+        <LectureJournalPage />
       ) : displayModule === 'meeting-minutes' ? (
         <MeetingMinutesPage />
       ) : displayModule === 'csr' ? (

@@ -18,7 +18,26 @@ export default function AppModuleNavItem({
   badgeCount = 0,
   tooltipProps = {},
   onNavigate,
+  /** 지정하면 TMS 화면 대신 이 주소를 새 탭으로 연다 (예: OKSS 페이지) */
+  externalHref = '',
 }) {
+  if (externalHref) {
+    return (
+      <div className="project-nav-item-wrap">
+        <a
+          href={externalHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="nav-item project-nav-item"
+          {...tooltipProps}
+        >
+          <Icon size={18} className="nav-item__icon project-nav-item__icon" aria-hidden />
+          <span className="nav-item__label project-nav-item__label">{label}</span>
+          <ExternalLink size={13} className="project-nav-item__external" aria-hidden />
+        </a>
+      </div>
+    );
+  }
   const href = buildAppModuleUrl(module, { mode: isViewer ? 'view' : undefined });
 
   return (
