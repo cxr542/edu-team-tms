@@ -71,6 +71,7 @@ import { useNavOrder } from '../hooks/useNavOrder';
 import { useSharedNavSettings } from '../hooks/useSharedNavSettings';
 import MobileHomeGuideModal from './MobileHomeGuideModal';
 import AppModuleNavItem from './AppModuleNavItem';
+import { OKSS_MODULE_LINKS } from '../constants/okssLinks';
 import { buildAppModuleUrl } from '../hooks/useAppModule';
 import { openAppModuleInNewTab } from '../utils/appModuleNavigation';
 import {
@@ -223,6 +224,7 @@ export default function AppShell({
         isViewer={itemViewer}
         badgeCount={badgeCount}
         tooltipProps={navTooltipProps(label)}
+        externalHref={OKSS_MODULE_LINKS[module] || ''}
         onNavigate={(mod) => {
           onModuleChange(mod);
           onNavSelect();

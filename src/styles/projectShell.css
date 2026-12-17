@@ -705,6 +705,18 @@ html.project-sidebar-collapsed-boot .project-nav-item__new-tab {
   display: none;
 }
 
+/* OKSS 등 외부로 바로 열리는 메뉴 표시 */
+.project-nav-item__external {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--shell-muted);
+}
+
+.project-shell.is-sidebar-collapsed .project-nav-item__external,
+html.project-sidebar-collapsed-boot .project-nav-item__external {
+  display: none;
+}
+
 a.project-nav-item.project-nav-item--hub {
   margin-top: 0.35rem;
   color: var(--shell-green);
