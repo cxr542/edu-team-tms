@@ -57,12 +57,12 @@ export const VIEWER_MENU_OPTIONS = [
   {
     id: 'lecture-journal',
     required: false,
-    description: '강의일지 (Confluence) · 팀원 조회용',
+    description: '강의일지 (OKSS 링크) · 팀원 조회용',
   },
   {
     id: 'meeting-minutes',
     required: false,
-    description: '회의록 (Confluence) · 팀원 조회용',
+    description: '회의록 (OKSS 링크) · 팀원 조회용',
   },
   {
     id: 'kpi-report',

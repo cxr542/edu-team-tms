@@ -4,7 +4,6 @@ import react from '@vitejs/plugin-react'
 import {
   announcementEngagementApiDevPlugin,
   academizerApiDevPlugin,
-  confluenceLectureApiDevPlugin,
   kakaoApiDevPlugin,
   prodSnapshotReadProxyPlugin,
   aiJournalSummaryDevPlugin,
@@ -20,7 +19,6 @@ export default defineConfig({
     react(),
     prodSnapshotReadProxyPlugin(),
     kakaoApiDevPlugin(),
-    confluenceLectureApiDevPlugin(),
     academizerApiDevPlugin(),
     announcementEngagementApiDevPlugin(),
     aiJournalSummaryDevPlugin(),
