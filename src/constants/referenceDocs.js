@@ -17,6 +17,15 @@ export const LECTURE_HOME_ID = 'lecture-guides';
 /** 특정 제품에 속하지 않는 가이드(영상 콘텐츠 제작 가이드라인 등)를 모으는 대분류 */
 export const LECTURE_ETC_PRODUCT = '기타 가이드';
 
+/** 리서치 자료 묶음 이름 (왼쪽 메뉴·본문 제목) */
+export const LECTURE_RESEARCH_LABEL = '리서치 자료';
+
+/** 제품 아이콘이 없는 대분류의 제목 앞 이모지 (표시 전용, 분류 키는 그대로) */
+export const LECTURE_GROUP_EMOJI = {
+  [LECTURE_ETC_PRODUCT]: '📎',
+  [LECTURE_RESEARCH_LABEL]: '🔬',
+};
+
 /** 강의 가이드 제품(대분류) 표시 순서. 목록에 없는 제품은 그 뒤에 이름순으로 붙는다. */
 export const LECTURE_PRODUCT_ORDER = ['CONTRABASS', 'VIOLA', 'OKESTRO CMP', 'TROMBONE', LECTURE_ETC_PRODUCT];
 
