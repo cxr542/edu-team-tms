@@ -618,13 +618,17 @@ export default function ReferenceDocsPage({ isAdminShell = false, section = 'ref
                       <header className="ref-docs-product__head">
                         {icon ? (
                           <img className="ref-docs-product__icon" src={icon} alt="" width="72" height="72" />
+                        ) : LECTURE_GROUP_EMOJI[p.product] ? (
+                          <span className="ref-docs-product__icon ref-docs-product__emoji" aria-hidden>
+                            {LECTURE_GROUP_EMOJI[p.product]}
+                          </span>
                         ) : (
                           <span className="ref-docs-product__icon ref-docs-product__icon--fallback" aria-hidden>
                             {p.product.slice(0, 1)}
                           </span>
                         )}
                         <div className="ref-docs-product__title">
-                          <h2 className="ref-docs-product__name">{groupLabel(p.product)}</h2>
+                          <h2 className="ref-docs-product__name">{p.product}</h2>
                           <p className="ref-docs-product__meta">
                             가이드 {p.docCount}개
                             {p.versions.some((v) => v.version) &&
@@ -670,8 +674,11 @@ export default function ReferenceDocsPage({ isAdminShell = false, section = 'ref
                 {filteredResearch.length > 0 && (
                   <section className="ref-docs-product ref-docs-research" style={{ '--okd-product': DEFAULT_GROUP_COLOR }}>
                     <header className="ref-docs-product__head">
+                      <span className="ref-docs-product__icon ref-docs-product__emoji" aria-hidden>
+                        {LECTURE_GROUP_EMOJI[LECTURE_RESEARCH_LABEL]}
+                      </span>
                       <div className="ref-docs-product__title">
-                        <h2 className="ref-docs-product__name">{groupLabel(LECTURE_RESEARCH_LABEL)}</h2>
+                        <h2 className="ref-docs-product__name">{LECTURE_RESEARCH_LABEL}</h2>
                         <p className="ref-docs-product__meta">문서 {filteredResearch.length}개 · 최신순</p>
                       </div>
                     </header>
