@@ -7,6 +7,11 @@
 
 ## 2026-12-18
 
+### [신규] feat(lecture-guide): 관리자가 가이드를 다른 분류로 이동
+
+- feat(lecture-guide): 관리자가 가이드를 다른 분류로 이동
+- PR #350: https://github.com/cxr542/edu-team-tms/pull/350
+
 ### [신규] feat(lecture-guide): 리서치 자료 메뉴를 다른 가이드처럼 표시하고 이모지 추가
 
 - feat(lecture-guide): 리서치 자료 메뉴를 다른 가이드처럼 표시하고 이모지 추가
