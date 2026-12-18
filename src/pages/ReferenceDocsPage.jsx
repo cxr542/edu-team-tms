@@ -33,7 +33,7 @@ import {
 } from '../utils/referenceDocsHidden';
 import { LECTURE_PRODUCT_ICONS } from '../constants/lectureProductIcons';
 import { buildProductTree, productColor } from '../utils/lectureGuideTree';
-import { filterDocsByQuery } from '../utils/referenceDocSearch';
+import { RESEARCH_GROUP, filterDocsByQuery } from '../utils/referenceDocSearch';
 import { downloadHtmlFile, guideFileName } from '../utils/downloadHtml';
 import { buildGuideZip, downloadBlob } from '../utils/guideZip';
 import heroBg from '../assets/okestro/Cover_bg.jpg';
@@ -584,6 +584,10 @@ export default function ReferenceDocsPage({ isAdminShell = false, section = 'ref
                 <LectureGuideUploadPanel
                   mode={isAdminShell ? 'admin' : 'member'}
                   groups={guideGroups.map((g) => g.name)}
+                  existing={uploadedDocs.map((d) => ({
+                    title: d.title,
+                    group: d.category === 'research' ? RESEARCH_GROUP : d.group,
+                  }))}
                   onUploaded={onUploaded}
                 />
                 {isAdminShell && <LectureGuideSubmissions onApproved={onUploaded} />}
