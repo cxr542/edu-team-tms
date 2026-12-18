@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MAX_TAGS, normalizeTags } from '../utils/referenceDocSearch.js';
+import { MAX_TAGS, RESEARCH_GROUP, normalizeTags } from '../utils/referenceDocSearch.js';
+import { LECTURE_ETC_PRODUCT } from '../constants/referenceDocs.js';
 import { MAX_GUIDE_HTML_BYTES, processGuideHtml } from '../utils/lectureGuideSanitize.js';
 
 const formatKb = (bytes) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)}MB` : `${Math.ceil(bytes / 1024)}KB`);
@@ -10,6 +11,11 @@ function serializeFrame(frame) {
   if (!doc?.documentElement) return null;
   return `<!doctype html>\n${doc.documentElement.outerHTML}`;
 }
+
+const CATEGORY_OPTIONS = [
+  { value: 'lecture', label: '강의 가이드' },
+  { value: 'research', label: '리서치 자료' },
+];
 
 const TOOLS = [
   { label: '굵게', cmd: 'bold', text: 'B', style: { fontWeight: 800 } },
@@ -50,7 +56,8 @@ export default function LectureGuideEditor({ doc, initialHtml, hasPrevious, grou
   const [summary, setSummary] = useState(doc.summary || '');
   const [tags, setTags] = useState((doc.tags || []).join(', '));
   /** 리서치 자료는 제품 버전 그룹이 없다 (서버가 고정값을 쓴다). */
-  const research = doc.category === 'research';
+  const [category, setCategory] = useState(doc.category === 'research' ? 'research' : 'lecture');
+  const research = category === 'research';
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -105,6 +112,7 @@ export default function LectureGuideEditor({ doc, initialHtml, hasPrevious, grou
     setNotice('');
     const res = await onSave({
       title: title.trim(),
+      category,
       ...(research ? {} : { group: group.trim() }),
       summary: summary.trim(),
       tags: normalizeTags(tags),
@@ -161,6 +169,27 @@ export default function LectureGuideEditor({ doc, initialHtml, hasPrevious, grou
             maxLength={120}
             onChange={(e) => (setTitle(e.target.value), markDirty())}
           />
+        </div>
+        <div className="form-group">
+          <label htmlFor="ref-edit-category">문서 종류</label>
+          <select
+            id="ref-edit-category"
+            className="form-input"
+            value={category}
+            onChange={(e) => {
+              const next = e.target.value;
+              setCategory(next);
+              // 리서치 자료에서 강의 가이드로 옮기면 그룹이 비어 있으므로 '기타 가이드'를 기본으로 채운다.
+              if (next === 'lecture' && (!group.trim() || group === RESEARCH_GROUP)) setGroup(LECTURE_ETC_PRODUCT);
+              markDirty();
+            }}
+          >
+            {CATEGORY_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
         </div>
         {!research && (
           <div className="form-group">
