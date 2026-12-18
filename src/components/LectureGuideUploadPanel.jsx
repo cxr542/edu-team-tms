@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Upload } from 'lucide-react';
+import { LECTURE_ETC_PRODUCT } from '../constants/referenceDocs.js';
 import {
   MAX_GUIDE_HTML_BYTES,
   guessGuideTitle,
@@ -237,7 +238,7 @@ export default function LectureGuideUploadPanel({ groups, onUploaded, mode = 'ad
                     onChange={(e) => setGroup(e.target.value)}
                   />
                   <datalist id="ref-upload-groups">
-                    {groups.map((g) => (
+                    {[...new Set([...groups, LECTURE_ETC_PRODUCT])].map((g) => (
                       <option key={g} value={g} />
                     ))}
                   </datalist>

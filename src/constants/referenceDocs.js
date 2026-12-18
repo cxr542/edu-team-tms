@@ -14,8 +14,11 @@ export const REF_DOC_CATEGORIES = {
 /** '강의 가이드 모음' 인덱스 화면(파일 없음) */
 export const LECTURE_HOME_ID = 'lecture-guides';
 
+/** 특정 제품에 속하지 않는 가이드(영상 콘텐츠 제작 가이드라인 등)를 모으는 대분류 */
+export const LECTURE_ETC_PRODUCT = '기타 가이드';
+
 /** 강의 가이드 제품(대분류) 표시 순서. 목록에 없는 제품은 그 뒤에 이름순으로 붙는다. */
-export const LECTURE_PRODUCT_ORDER = ['CONTRABASS', 'VIOLA', 'OKESTRO CMP', 'TROMBONE'];
+export const LECTURE_PRODUCT_ORDER = ['CONTRABASS', 'VIOLA', 'OKESTRO CMP', 'TROMBONE', LECTURE_ETC_PRODUCT];
 
 /** 제품별 색 (제품 패키지 아이콘의 대표색을 글자 대비를 위해 조금 어둡게 맞춘 값) */
 export const LECTURE_PRODUCT_COLORS = {
@@ -23,6 +26,7 @@ export const LECTURE_PRODUCT_COLORS = {
   VIOLA: '#2FA52D',
   'OKESTRO CMP': '#1046C0',
   TROMBONE: '#00988A',
+  [LECTURE_ETC_PRODUCT]: '#5B6475',
 };
 
 /** public/docs/reference/ 기준 파일명 */
