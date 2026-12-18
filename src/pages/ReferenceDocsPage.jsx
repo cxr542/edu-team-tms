@@ -10,6 +10,8 @@ import {
   DEFAULT_REFERENCE_DOC_ID,
   REF_DOC_CATEGORIES,
   LECTURE_PRODUCT_COLORS,
+  LECTURE_GROUP_EMOJI,
+  LECTURE_RESEARCH_LABEL,
   LECTURE_GUIDE_GROUPS,
   LECTURE_HOME_ID,
   REFERENCE_DOCS_NAV,
@@ -39,6 +41,9 @@ import wordmark from '../assets/okestro/logo-wordmark.svg';
 import './ReferenceDocsPage.css';
 
 const DEFAULT_GROUP_COLOR = '#1038ed';
+
+/** 이모지가 정해진 대분류는 제목 앞에 붙여 표시한다. */
+const groupLabel = (name) => (LECTURE_GROUP_EMOJI[name] ? `${LECTURE_GROUP_EMOJI[name]} ${name}` : name);
 
 /** 참고문서(reference)와 강의 가이드(guide)는 메뉴가 갈려 있어, 각 화면에는 자기 쪽 문서만 연다. */
 function defaultDocIdFor(section) {
@@ -445,7 +450,7 @@ export default function ReferenceDocsPage({ isAdminShell = false, section = 'ref
                 style={{ '--okd-product': productColor(p.product, LECTURE_PRODUCT_COLORS, DEFAULT_GROUP_COLOR) }}
               >
                 <p className="ref-docs-nav__group-name">
-                  <span className="ref-docs-nav__group-label">{p.product}</span>
+                  <span className="ref-docs-nav__group-label">{groupLabel(p.product)}</span>
                   <span className="ref-docs-nav__group-count">{p.docCount}</span>
                 </p>
                 {p.versions.map((v) => (
@@ -475,23 +480,28 @@ export default function ReferenceDocsPage({ isAdminShell = false, section = 'ref
               </div>
             ))}
             {isGuide && researchDocs.length > 0 && (
-              <>
-                <p className="ref-docs-nav__title ref-docs-nav__title--section">리서치 자료</p>
-                <ul className="ref-docs-nav__list ref-docs-nav__list--guides">
-                  {researchDocs.map((d) => (
-                    <li key={d.id}>
-                      <button
-                        type="button"
-                        className={`ref-docs-nav__link${active?.id === d.id ? ' is-active' : ''}`}
-                        onClick={() => selectDoc(d.id)}
-                      >
-                        {d.title}
-                        {isHidden(d.id) && <span className="ref-docs-nav__badge">숨김</span>}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </>
+              <div className="ref-docs-nav__group" style={{ '--okd-product': DEFAULT_GROUP_COLOR }}>
+                <p className="ref-docs-nav__group-name">
+                  <span className="ref-docs-nav__group-label">{groupLabel(LECTURE_RESEARCH_LABEL)}</span>
+                  <span className="ref-docs-nav__group-count">{researchDocs.length}</span>
+                </p>
+                <div className="ref-docs-nav__version">
+                  <ul className="ref-docs-nav__list ref-docs-nav__list--guides">
+                    {researchDocs.map((d) => (
+                      <li key={d.id}>
+                        <button
+                          type="button"
+                          className={`ref-docs-nav__link${active?.id === d.id ? ' is-active' : ''}`}
+                          onClick={() => selectDoc(d.id)}
+                        >
+                          {d.title}
+                          {isHidden(d.id) && <span className="ref-docs-nav__badge">숨김</span>}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
             )}
           </div>
         </aside>
@@ -614,7 +624,7 @@ export default function ReferenceDocsPage({ isAdminShell = false, section = 'ref
                           </span>
                         )}
                         <div className="ref-docs-product__title">
-                          <h2 className="ref-docs-product__name">{p.product}</h2>
+                          <h2 className="ref-docs-product__name">{groupLabel(p.product)}</h2>
                           <p className="ref-docs-product__meta">
                             가이드 {p.docCount}개
                             {p.versions.some((v) => v.version) &&
@@ -661,7 +671,7 @@ export default function ReferenceDocsPage({ isAdminShell = false, section = 'ref
                   <section className="ref-docs-product ref-docs-research" style={{ '--okd-product': DEFAULT_GROUP_COLOR }}>
                     <header className="ref-docs-product__head">
                       <div className="ref-docs-product__title">
-                        <h2 className="ref-docs-product__name">리서치 자료</h2>
+                        <h2 className="ref-docs-product__name">{groupLabel(LECTURE_RESEARCH_LABEL)}</h2>
                         <p className="ref-docs-product__meta">문서 {filteredResearch.length}개 · 최신순</p>
                       </div>
                     </header>
