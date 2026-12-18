@@ -132,6 +132,16 @@ async function handleUpdate(req, res, client, body) {
       if (!group) return fail(res, 400, '그룹을 입력해 주세요.');
       patch.grp = group;
     }
+    if (body.category !== undefined) {
+      // 문서 종류 이동: 리서치 자료는 그룹이 고정이고, 강의 가이드로 옮길 때는 그룹을 반드시 함께 받는다.
+      const category = normalizeCategory(body.category);
+      if (category === 'research') {
+        patch.grp = RESEARCH_GROUP;
+      } else if (!patch.grp || patch.grp === RESEARCH_GROUP) {
+        return fail(res, 400, '강의 가이드로 옮길 그룹을 입력해 주세요.');
+      }
+      patch.category = category;
+    }
     if (body.tags !== undefined) patch.tags = normalizeTags(body.tags);
     if (body.summary !== undefined) patch.summary = String(body.summary || '').trim().slice(0, 200);
     if (body.html !== undefined) {
