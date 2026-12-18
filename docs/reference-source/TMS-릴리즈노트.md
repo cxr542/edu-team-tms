@@ -7,6 +7,11 @@
 
 ## 2026-12-18
 
+### [신규] feat(lecture-guide): 같은 제목 제출 승인 시 기존 가이드 교체
+
+- feat(lecture-guide): 같은 제목 제출 승인 시 기존 가이드 교체
+- PR #352: https://github.com/cxr542/edu-team-tms/pull/352
+
 ### [신규] feat(lecture-guide): 본문 기타 가이드·리서치 자료 이모지 확대 및 글자 박스 제거
 
 - feat(lecture-guide): 본문 기타 가이드·리서치 자료 이모지 확대 및 글자 박스 제거
