@@ -55,7 +55,10 @@ export default function LectureGuideSubmissions({ onApproved }) {
   };
 
   const approve = async (item) => {
-    if (!window.confirm(`'${item.title}' 가이드를 승인해 구성원에게 공개할까요?`)) return;
+    const message = item.replacesId
+      ? `'${item.title}' 제출을 승인하면 기존 가이드의 본문이 이 파일로 교체됩니다. 바로 이전 본문은 편집기의 되돌리기로 복구할 수 있습니다. 진행할까요?`
+      : `'${item.title}' 가이드를 승인해 구성원에게 공개할까요?`;
+    if (!window.confirm(message)) return;
     setBusyId(item.id);
     const res = await approveGuideSubmission(item.id);
     setBusyId('');
@@ -142,6 +145,7 @@ export default function LectureGuideSubmissions({ onApproved }) {
             <div className="ref-docs-submissions__row">
               <div className="ref-docs-submissions__info">
                 <strong>{it.title}</strong>
+                {it.replacesId && <span className="ref-docs-submissions__meta">기존 가이드를 교체하는 제출입니다.</span>}
                 <span className="ref-docs-submissions__meta">
                   {it.category === 'research' ? '리서치 자료' : it.group}{it.tags?.length ? ` · #${it.tags.join(' #')}` : ''} · {it.submitter || '제출자 미기재'} · {formatKb(it.sizeBytes)} · {formatLocalDateTime(it.createdAt)}
                 </span>

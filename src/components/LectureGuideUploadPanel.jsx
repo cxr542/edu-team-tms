@@ -8,7 +8,7 @@ import {
   processGuideHtml,
 } from '../utils/lectureGuideSanitize.js';
 import { submitLectureGuide, uploadLectureGuide } from '../utils/referenceDocsHidden.js';
-import { MAX_TAGS, normalizeTags } from '../utils/referenceDocSearch.js';
+import { MAX_TAGS, RESEARCH_GROUP, normalizeTags } from '../utils/referenceDocSearch.js';
 
 const CATEGORY_OPTIONS = [
   { value: 'lecture', label: '강의 가이드' },
@@ -23,9 +23,9 @@ const formatKb = (bytes) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toF
  *
  * 구성원(mode='member')은 바로 올리지 않고 '제출'만 한다. 관리자가 승인해야 목록에 공개된다.
  *
- * @param {{ groups: string[], onUploaded?: (id: string) => void, mode?: 'admin' | 'member' }} props
+ * @param {{ groups: string[], existing?: { title: string, group: string }[], onUploaded?: (id: string) => void, mode?: 'admin' | 'member' }} props
  */
-export default function LectureGuideUploadPanel({ groups, onUploaded, mode = 'admin' }) {
+export default function LectureGuideUploadPanel({ groups, existing = [], onUploaded, mode = 'admin' }) {
   const member = mode === 'member';
   const fileRef = useRef(null);
   const [open, setOpen] = useState(false);
@@ -115,6 +115,9 @@ export default function LectureGuideUploadPanel({ groups, onUploaded, mode = 'ad
 
   const tooLarge = processed && processed.sizeBytes > MAX_GUIDE_HTML_BYTES;
   const research = category === 'research';
+  // 구성원이 같은 제목·그룹으로 제출하면 승인 시 기존 가이드가 이 파일로 교체된다.
+  const replacesExisting =
+    member && existing.some((d) => d.title === title.trim() && d.group === (research ? RESEARCH_GROUP : group.trim()));
   const canSubmit = Boolean(processed && !tooLarge && title.trim() && (research || group.trim()) && !busy);
 
   const submit = async (event) => {
@@ -141,7 +144,11 @@ export default function LectureGuideUploadPanel({ groups, onUploaded, mode = 'ad
     }
     reset();
     if (member) {
-      setDone('제출했습니다. 관리자가 확인하고 승인하면 목록에 공개됩니다.');
+      setDone(
+        replacesExisting
+          ? '제출했습니다. 관리자가 승인하면 기존 가이드가 이 파일로 교체됩니다.'
+          : '제출했습니다. 관리자가 확인하고 승인하면 목록에 공개됩니다.'
+      );
       return;
     }
     setOpen(false);
@@ -325,6 +332,11 @@ export default function LectureGuideUploadPanel({ groups, onUploaded, mode = 'ad
             </>
           )}
 
+          {replacesExisting && (
+            <p className="ref-docs-editor__notice" role="status">
+              같은 제목의 가이드가 이미 있습니다. 관리자가 승인하면 기존 가이드가 이 파일로 교체됩니다.
+            </p>
+          )}
           {error && <p className="ref-docs-admin-bar__error">{error}</p>}
 
           <div className="ref-docs-upload__actions">

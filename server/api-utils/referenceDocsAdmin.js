@@ -7,7 +7,8 @@
  *  - DELETE ?docId=&purge=1 : 업로드본 완전 삭제 (저장소에 포함된 가이드는 삭제 불가)
  *  - POST {submit:true}  : 구성원 제출 (관리자 세션 불필요). '승인 대기' 테이블에만 저장되고 목록에는 안 보인다
  *  - GET                 : 승인 대기 목록 / ?submissionId= 본문 (관리자)
- *  - POST {action:'approve', submissionId} : 승인 → 업로드본으로 공개 (관리자)
+ *  - POST {action:'approve', submissionId} : 승인 → 업로드본으로 공개 (관리자).
+ *    같은 제목·그룹의 업로드본이 이미 있으면 새로 만들지 않고 그 가이드의 본문을 교체한다 (이전 본문 1개는 보관)
  *  - DELETE ?submissionId= : 거절·삭제 (관리자)
  * 읽기는 브라우저가 anon 으로 직접 한다 (승인 대기 테이블은 anon 읽기 불가).
  */
@@ -63,6 +64,15 @@ function readMeta(body, fallback = {}) {
 function newUploadId() {
   return `${UPLOAD_ID_PREFIX}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 }
+
+/** 같은 제목·그룹의 기존 업로드본(저장소 가이드는 제외). 승인 시 교체 대상을 찾는 데 쓴다. */
+async function loadUploadIndex(client) {
+  const { data, error } = await client.from(UPLOAD_TABLE).select('id, title, grp');
+  if (error) return { error, rows: [] };
+  return { error: null, rows: data || [] };
+}
+
+const sameGuide = (row, title, group) => row.title === title && row.grp === group;
 
 async function handleUpload(req, res, client, body) {
   const title = String(body?.title || '').trim().slice(0, 120);
@@ -228,6 +238,7 @@ async function handleListSubmissions(req, res, client) {
     .select('*')
     .order('created_at', { ascending: true });
   if (error) return fail(res, 500, error.message);
+  const index = await loadUploadIndex(client);
   return json(res, 200, {
     ok: true,
     status: 'ok',
@@ -235,6 +246,7 @@ async function handleListSubmissions(req, res, client) {
       id: r.id,
       title: r.title,
       group: r.grp,
+      replacesId: index.rows.find((u) => sameGuide(u, r.title, r.grp))?.id || '',
       category: normalizeCategory(r.category),
       tags: normalizeTags(r.tags),
       summary: r.summary || '',
@@ -258,6 +270,11 @@ async function handleApprove(req, res, client, body) {
 
   const processed = processGuideHtml(sub.html);
   if (processed.sizeBytes > MAX_GUIDE_HTML_BYTES) return fail(res, 400, sizeError());
+  const index = await loadUploadIndex(client);
+  if (index.error) return fail(res, 500, index.error.message);
+  const target = index.rows.find((u) => sameGuide(u, title, group));
+  if (target) return replaceGuide(res, client, target.id, submissionId, { processed, summary, category, tags });
+
   const id = newUploadId();
   const insert = await client
     .from(UPLOAD_TABLE)
@@ -267,7 +284,33 @@ async function handleApprove(req, res, client, body) {
   if (insert.error) return fail(res, 500, insert.error.message);
   const del = await client.from(SUBMISSION_TABLE).delete().eq('id', submissionId);
   if (del.error) return fail(res, 500, del.error.message);
-  return json(res, 200, { ok: true, status: 'ok', data: { id } });
+  return json(res, 200, { ok: true, status: 'ok', data: { id, replaced: false } });
+}
+
+/** 같은 제목·그룹의 가이드가 있으면 새로 만들지 않고 본문을 교체한다. 바로 이전 본문은 '되돌리기'로 복구할 수 있다. */
+async function replaceGuide(res, client, docId, submissionId, { processed, summary, category, tags }) {
+  const { data: rows, error: readError } = await client
+    .from(UPLOAD_TABLE)
+    .select('id, html, size_bytes')
+    .eq('id', docId);
+  if (readError || !rows?.[0]) return fail(res, 500, readError?.message || '교체할 가이드를 불러오지 못했습니다.');
+  const cur = rows[0];
+  const patch = { updated_at: new Date().toISOString() };
+  if (processed.html !== cur.html) {
+    Object.assign(patch, {
+      html: processed.html,
+      size_bytes: processed.sizeBytes,
+      prev_html: cur.html,
+      prev_size_bytes: cur.size_bytes,
+    });
+  }
+  if (summary) patch.summary = summary;
+  Object.assign(patch, kindColumns(category, tags));
+  const update = await client.from(UPLOAD_TABLE).update(patch).eq('id', docId);
+  if (update.error) return fail(res, 500, update.error.message);
+  const del = await client.from(SUBMISSION_TABLE).delete().eq('id', submissionId);
+  if (del.error) return fail(res, 500, del.error.message);
+  return json(res, 200, { ok: true, status: 'ok', data: { id: docId, replaced: true } });
 }
 
 export async function handleReferenceDocsAdmin(req, res, client) {
