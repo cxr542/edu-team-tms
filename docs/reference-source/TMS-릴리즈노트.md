@@ -7,6 +7,11 @@
 
 ## 2026-12-18
 
+### [신규] feat(lecture-guide): 리서치 자료 메뉴를 다른 가이드처럼 표시하고 이모지 추가
+
+- feat(lecture-guide): 리서치 자료 메뉴를 다른 가이드처럼 표시하고 이모지 추가
+- PR #349: https://github.com/cxr542/edu-team-tms/pull/349
+
 ### [신규] feat(lecture-guide): 기타 가이드 카테고리 추가
 
 - feat(lecture-guide): 기타 가이드 카테고리 추가
