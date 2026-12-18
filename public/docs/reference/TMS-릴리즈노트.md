@@ -7,6 +7,11 @@
 
 ## 2026-12-18
 
+### [신규] feat(lecture-guide): 본문 기타 가이드·리서치 자료 이모지 확대 및 글자 박스 제거
+
+- feat(lecture-guide): 본문 기타 가이드·리서치 자료 이모지 확대 및 글자 박스 제거
+- PR #351: https://github.com/cxr542/edu-team-tms/pull/351
+
 ### [신규] feat(lecture-guide): 관리자가 가이드를 다른 분류로 이동
 
 - feat(lecture-guide): 관리자가 가이드를 다른 분류로 이동
