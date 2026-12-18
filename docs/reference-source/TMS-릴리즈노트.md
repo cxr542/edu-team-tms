@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-18
+
+### [신규] feat(lecture-guide): 기타 가이드 카테고리 추가
+
+- feat(lecture-guide): 기타 가이드 카테고리 추가
+- PR #348: https://github.com/cxr542/edu-team-tms/pull/348
+
 ## 2026-12-17
 
 ### [신규] feat(lunch): 오늘 점심 카드에 먹은 메뉴를 제목으로, 식당·식대 구간은 아래에
