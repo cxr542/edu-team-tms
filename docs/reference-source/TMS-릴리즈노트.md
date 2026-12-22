@@ -7,6 +7,11 @@
 
 ## 2026-12-22
 
+### [신규] feat(glossary): add model serving entry
+
+- feat(glossary): add model serving entry
+- PR #356: https://github.com/cxr542/edu-team-tms/pull/356
+
 ### [수정] fix(glossary): restore spacing and list indentation in term bodies
 
 - fix(glossary): restore spacing and list indentation in term bodies
