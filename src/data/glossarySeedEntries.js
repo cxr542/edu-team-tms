@@ -756,5 +756,50 @@ export const GLOSSARY_SEED_ENTRIES = [
     "visibility": "published",
     "createdAt": "2026-12-22T00:00:00.000Z",
     "updatedAt": "2026-12-22T00:00:00.000Z"
+  },
+  {
+    "id": "foundation-model",
+    "slug": "foundation-model",
+    "title": "파운데이션 모델 (Foundation Model)",
+    "category": "topic",
+    "tags": [
+      "ai-101",
+      "topic",
+      "foundation-model",
+      "llm"
+    ],
+    "sourceUrl": "https://arxiv.org/abs/2108.07258",
+    "body": "# 파운데이션 모델 (Foundation Model)\n\n**파운데이션 모델**은 대규모의 다양한 데이터로 미리 학습해, **여러 가지 작업의 바탕으로 가져다 쓸 수 있는 AI 모델**입니다. 작업마다 모델을 처음부터 만들지 않고, 하나의 모델을 용도에 맞게 조정해 씁니다. 2021년 스탠퍼드 HAI의 연구센터(CRFM) 보고서에서 이 용어를 제안했습니다.\n\n## 한 줄 정의\n\n폭넓게 **사전 학습**되어 다양한 작업에 **적용할 수 있는 기반 모델**.\n\n## 1. LLM과의 차이\n\n| 용어 | 범위 |\n|------|------|\n| **파운데이션 모델** | 텍스트·이미지·음성 등 여러 형태의 데이터를 다루는 기반 모델 전체 |\n| **LLM** | 그중 **언어(텍스트)** 를 중심으로 학습한 대규모 모델 |\n\n## 2. 용도에 맞게 쓰는 방법\n\n- **프롬프트:** 지시와 예시를 입력에 적어 원하는 결과를 끌어냅니다.\n- **RAG(검색 증강 생성):** 외부 문서를 검색해 함께 입력합니다. 모델 자체는 바꾸지 않습니다.\n- **파인튜닝(Fine-tuning):** 추가 데이터로 모델의 가중치를 조정합니다.\n\n## 3. 주의할 점\n\n- 학습 데이터의 **편향과 오류**가 이 모델을 바탕으로 한 서비스에 함께 이어질 수 있습니다.\n- 사실이 아닌 내용을 그럴듯하게 만드는 **환각(Hallucination)** 이 생길 수 있어 확인이 필요합니다.\n- 모델마다 **라이선스와 공개 범위**가 다릅니다.\n\n## 관련 용어\n\n- [오픈웨이트 모델](/topics/open-weight-model)\n- [클로즈드 모델](/topics/closed-model)\n- [서빙 (Model Serving)](/topics/model-serving)\n- [프런티어 모델](/topics/frontier-model)\n\n## 출처\n\n- [Stanford CRFM — On the Opportunities and Risks of Foundation Models](https://arxiv.org/abs/2108.07258)",
+    "related": [
+      "open-weight-model",
+      "closed-model",
+      "model-serving",
+      "frontier-model"
+    ],
+    "visibility": "published",
+    "createdAt": "2026-12-22T00:00:00.000Z",
+    "updatedAt": "2026-12-22T00:00:00.000Z"
+  },
+  {
+    "id": "frontier-model",
+    "slug": "frontier-model",
+    "title": "프런티어 모델 (Frontier Model)",
+    "category": "topic",
+    "tags": [
+      "ai-101",
+      "topic",
+      "frontier-model",
+      "ai-safety"
+    ],
+    "sourceUrl": "https://arxiv.org/abs/2307.03718",
+    "body": "# 프런티어 모델 (Frontier Model)\n\n**프런티어 모델**은 어느 시점에 **가장 앞선 성능을 가진 최첨단 AI 모델**을 가리킵니다. 기준이 고정되어 있지 않아, 지금의 프런티어 모델도 더 뛰어난 모델이 나오면 그 자리를 넘겨줍니다. 규제·안전 논의에서는 \"공공 안전에 심각한 위험을 줄 만한 능력을 가질 수 있는 고성능 [파운데이션 모델](/topics/foundation-model)\"로 좁혀 정의하기도 합니다.\n\n## 한 줄 정의\n\n현재 기술의 **최전선에 있는 고성능 AI 모델**.\n\n## 1. 파운데이션 모델과의 차이\n\n| 용어 | 기준 |\n|------|------|\n| **파운데이션 모델** | 여러 작업의 바탕으로 쓸 수 있는가 (용도) |\n| **프런티어 모델** | 지금 가장 앞선 수준인가 (성능과 그에 따른 위험) |\n\n## 2. 왜 따로 부르는가\n\n- 예상하지 못한 **위험한 능력**이 나타날 수 있습니다.\n- 배포한 뒤 **오용을 완전히 막기 어렵습니다.**\n- 그래서 배포 전 **위험 평가**, 외부 검증, 배포 후 모니터링 같은 안전 조치가 논의됩니다.\n\n## 3. 읽을 때 주의할 점\n\n- 문서·법령마다 **기준(연산량, 성능 등)이 다를 수 있어** 정의를 확인합니다.\n- 공개 방식과는 별개의 분류입니다. [오픈웨이트 모델](/topics/open-weight-model)인지 [클로즈드 모델](/topics/closed-model)인지는 따로 봅니다.\n\n## 관련 용어\n\n- [파운데이션 모델](/topics/foundation-model)\n- [오픈웨이트 모델](/topics/open-weight-model)\n- [클로즈드 모델](/topics/closed-model)\n\n## 출처\n\n- [Frontier AI Regulation: Managing Emerging Risks to Public Safety (arXiv 2307.03718)](https://arxiv.org/abs/2307.03718)",
+    "related": [
+      "foundation-model",
+      "open-weight-model",
+      "closed-model"
+    ],
+    "visibility": "published",
+    "createdAt": "2026-12-22T00:00:00.000Z",
+    "updatedAt": "2026-12-22T00:00:00.000Z"
   }
 ];
