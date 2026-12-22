@@ -1,0 +1,116 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { studyStore } from '../../hooks/useStudyRoom.js';
+import ConfirmDialog from './ConfirmDialog.jsx';
+import PostList from './PostList.jsx';
+import SlideViewer from './SlideViewer.jsx';
+
+/** 저장된 파일을 읽어 { blob, url } 로 돌려준다. url 은 화면을 벗어나면 해제한다. */
+function useStoredFile(fileId) {
+  const [file, setFile] = useState(null);
+  useEffect(() => {
+    let stale = false;
+    let url = '';
+    setFile(null);
+    if (fileId) {
+      studyStore.getFile(fileId).then((row) => {
+        if (stale || !row) return;
+        url = URL.createObjectURL(row.blob);
+        setFile({ blob: row.blob, url });
+      });
+    }
+    return () => {
+      stale = true;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [fileId]);
+  return file;
+}
+
+export default function LectureDetail({ role, lecture, progress, onBack, onEdit, onChanged }) {
+  const [tab, setTab] = useState('slides');
+  const [page, setPage] = useState(() => Math.min(progress?.seen.at(-1) || 1, lecture.pages));
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState('');
+  const slides = useStoredFile(lecture.slidesId);
+  const video = useStoredFile(lecture.videoId);
+  const pptx = useStoredFile(lecture.pptxId);
+
+  const save = useCallback(
+    async (work) => {
+      try {
+        await work();
+        setError('');
+        await onChanged();
+      } catch (err) {
+        setError(err.message);
+      }
+    },
+    [onChanged]
+  );
+
+  useEffect(() => {
+    if (tab === 'slides' && slides) save(() => studyStore.markSeen(role, lecture.id, page));
+  }, [tab, slides, page, role, lecture.id, save]);
+
+  const move = useCallback((delta) => setPage((p) => Math.min(lecture.pages, Math.max(1, p + delta))), [lecture.pages]);
+
+  return (
+    <>
+      <div className="study-bar">
+        <div>
+          <button type="button" className="study-link" onClick={onBack}>강의 목록</button>
+          <h2>{lecture.title}</h2>
+          <p className="study-hint">{lecture.description}</p>
+        </div>
+        <div className="study-actions">
+          {role.isAdmin && (
+            <>
+              <button type="button" className="study-btn study-btn--ghost" onClick={onEdit}>수정</button>
+              <button type="button" className="study-btn study-btn--ghost" onClick={() => setConfirming(true)}>삭제</button>
+            </>
+          )}
+          <button type="button" className="study-btn" onClick={() => save(() => studyStore.setDone(role, lecture.id, !progress?.done))}>
+            {progress?.done ? '완료 해제' : '완료로 표시'}
+          </button>
+        </div>
+      </div>
+      {error && <p className="study-error" role="alert">{error}</p>}
+      <div className="study-cols">
+        <div>
+          <div className="study-tabs" role="group" aria-label="자료 종류">
+            <button type="button" aria-pressed={tab === 'slides'} onClick={() => setTab('slides')}>슬라이드</button>
+            {lecture.videoId && <button type="button" aria-pressed={tab === 'video'} onClick={() => setTab('video')}>영상</button>}
+          </div>
+          {tab === 'video' && lecture.videoId ? (
+            <>
+              {video && <video className="study-video" src={video.url} controls />}
+              {lecture.syntheticVoice && <p className="study-hint">AI 합성 음성입니다.</p>}
+            </>
+          ) : (
+            slides && <SlideViewer file={slides.blob} page={page} pages={lecture.pages} onPage={move} />
+          )}
+          {pptx && (
+            <p>
+              <a href={pptx.url} download={lecture.pptxName}>원본 받기</a>
+            </p>
+          )}
+        </div>
+        <PostList role={role} lectureId={lecture.id} />
+      </div>
+      {confirming && (
+        <ConfirmDialog title="강의를 삭제할까요?" message="파일, 진도, 질문·메모가 함께 삭제됩니다." confirmLabel="삭제"
+          onCancel={() => setConfirming(false)}
+          onConfirm={async () => {
+            setConfirming(false);
+            try {
+              await studyStore.deleteLecture(role, lecture.id);
+              await onChanged();
+              onBack();
+            } catch (err) {
+              setError(err.message);
+            }
+          }} />
+      )}
+    </>
+  );
+}
