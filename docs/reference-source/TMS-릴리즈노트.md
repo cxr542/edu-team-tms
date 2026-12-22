@@ -7,6 +7,11 @@
 
 ## 2026-12-22
 
+### [신규] feat(glossary): 프롬프트·RAG·LLM 항목 추가
+
+- feat(glossary): 프롬프트·RAG·LLM 항목 추가
+- PR #358: https://github.com/cxr542/edu-team-tms/pull/358
+
 ### [수정] feat(glossary): 파운데이션·프런티어 모델 추가, 본문 용어 링크 수정
 
 - feat(glossary): 파운데이션·프런티어 모델 추가, 본문 용어 링크 수정
