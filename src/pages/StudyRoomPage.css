@@ -1,1 +1,24 @@
-.study-room { padding: 24px; max-width: 1080px; }
+.study-room { display: flex; flex-direction: column; gap: 1rem; padding: 1.5rem; max-width: 1080px; width: 100%; }
+.study-room h1 { font-size: 1.5rem; }
+.study-room h2 { font-size: 1.1rem; }
+.study-card { background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.25rem; }
+.study-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; }
+.study-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.study-btn { background: var(--primary); color: #fff; border: 1px solid var(--primary); border-radius: 8px; padding: 0.45rem 1rem; font: inherit; font-weight: 600; cursor: pointer; }
+.study-btn--ghost { background: transparent; color: var(--primary); }
+.study-btn--danger { background: var(--color-danger); border-color: var(--color-danger); }
+.study-btn:disabled { cursor: default; background: var(--bg-secondary); color: var(--text-secondary); border-color: var(--border-color); }
+.study-link { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--primary); cursor: pointer; text-align: left; }
+.study-room :is(button, a, input, textarea, iframe):focus-visible, .study-dialog button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.study-table-wrap { overflow-x: auto; }
+.study-table { width: 100%; border-collapse: collapse; background: var(--bg-secondary); }
+.study-table th, .study-table td { text-align: left; padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--border-color); }
+.study-table th { color: var(--text-secondary); font-size: 0.85rem; }
+.study-form { display: flex; flex-direction: column; gap: 0.9rem; max-width: 640px; }
+.study-form label, .study-field { display: flex; flex-direction: column; gap: 0.35rem; font-weight: 600; }
+.study-form label.study-check { flex-direction: row; align-items: center; font-weight: 400; }
+.study-room input[type="text"], .study-room input[type="url"], .study-room textarea { font: inherit; font-weight: 400; padding: 0.5rem 0.65rem; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-secondary); color: inherit; width: 100%; }
+.study-hint { font-weight: 400; font-size: 0.85rem; color: var(--text-secondary); }
+.study-error { color: var(--color-danger); }
+.study-dialog { margin: auto; border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.25rem; max-width: 26rem; display: none; flex-direction: column; gap: 0.75rem; }
+.study-dialog[open] { display: flex; }
