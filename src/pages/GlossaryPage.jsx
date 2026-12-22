@@ -21,7 +21,7 @@ import {
 import AppModuleLink from '../components/AppModuleLink.jsx';
 import GlossaryErrorBanner from '../components/GlossaryErrorBanner.jsx';
 import { generateSlug, useGlossary } from '../hooks/useGlossary.js';
-import { autoLinkGlossaryHtml } from '../utils/glossaryLinker.js';
+import { autoLinkGlossaryHtml, glossarySlugFromHref } from '../utils/glossaryLinker.js';
 import { escapeHtml, renderSafeMarkdown } from '../utils/safeMarkdown.js';
 import { isEditorMode } from '../utils/appMode.js';
 import { QUIZ_SUBJECT_OPTIONS } from '../utils/glossaryQuiz.js';
@@ -280,22 +280,7 @@ export default function GlossaryPage({
     const link = e.target.closest('a');
     if (!link) return;
     const href = link.getAttribute('href') || '';
-    const slugAttr = link.getAttribute('data-glossary-slug');
-    let targetSlug = slugAttr;
-
-    if (!targetSlug && href.startsWith('#')) {
-      targetSlug = href.slice(1);
-    } else if (!targetSlug && !href.startsWith('http://') && !href.startsWith('https://')) {
-      if (href.includes('slug=')) {
-        try {
-          targetSlug = new URL(href, window.location.origin).searchParams.get('slug');
-        } catch {
-          targetSlug = null;
-        }
-      } else if (!href.includes('/')) {
-        targetSlug = href;
-      }
-    }
+    const targetSlug = link.getAttribute('data-glossary-slug') || glossarySlugFromHref(href);
 
     if (targetSlug) {
       const targetTerm = terms.find((t) => t.slug.toLowerCase() === targetSlug.toLowerCase());
