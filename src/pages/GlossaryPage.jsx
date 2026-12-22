@@ -710,6 +710,9 @@ export default function GlossaryPage({
                   value={formTags}
                   onChange={(e) => setFormTags(e.target.value)}
                 />
+                <span className="glossary-form-hint">
+                  ai-101·cloud-101 태그는 위의 '과목 (퀴즈 분류)'에서 선택합니다.
+                </span>
               </div>
 
               {/* Related Terms Multi-select Checklist */}
