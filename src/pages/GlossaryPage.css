@@ -740,6 +740,60 @@
   color: #1f2937;
 }
 
+/* index.css의 `* { margin: 0; padding: 0 }` 초기화로 사라진 본문 간격·들여쓰기 복원 */
+.glossary-detail__body h1,
+.glossary-detail__body h2,
+.glossary-detail__body h3,
+.glossary-detail__body h4 {
+  line-height: 1.4;
+  color: #111827;
+  margin: 1.75rem 0 0.6rem;
+}
+
+.glossary-detail__body h1 {
+  font-size: 1.5rem;
+}
+
+.glossary-detail__body h2 {
+  font-size: 1.15rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.glossary-detail__body h3 {
+  font-size: 1rem;
+}
+
+.glossary-detail__body p,
+.glossary-detail__body ul,
+.glossary-detail__body ol,
+.glossary-detail__body pre {
+  margin: 0 0 0.85rem;
+}
+
+.glossary-detail__body ul,
+.glossary-detail__body ol {
+  padding-left: 1.4rem;
+}
+
+.glossary-detail__body li {
+  margin-bottom: 0.35rem;
+  padding-left: 0.15rem;
+}
+
+.glossary-detail__body li > ul,
+.glossary-detail__body li > ol {
+  margin: 0.35rem 0 0;
+}
+
+.glossary-detail__body > :first-child {
+  margin-top: 0;
+}
+
+.glossary-detail__body > :last-child {
+  margin-bottom: 0;
+}
+
 .glossary-detail__body table {
   width: 100%;
   border-collapse: separate;
