@@ -687,5 +687,51 @@ export const GLOSSARY_SEED_ENTRIES = [
     "visibility": "published",
     "createdAt": "2026-12-22T00:00:00.000Z",
     "updatedAt": "2026-12-22T00:00:00.000Z"
+  },
+  {
+    "id": "device-plugin",
+    "slug": "device-plugin",
+    "title": "Device Plugin (Kubernetes 장치 플러그인)",
+    "category": "topic",
+    "visibility": "published",
+    "createdAt": "2026-12-22T00:00:00.000Z",
+    "updatedAt": "2026-12-22T00:00:00.000Z",
+    "tags": [
+      "ai-101",
+      "topic",
+      "kubernetes",
+      "gpu",
+      "device"
+    ],
+    "sourceUrl": "https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/device-plugins/",
+    "body": "# Device Plugin (Kubernetes 장치 플러그인)\n\n**Device Plugin**은 GPU, 고성능 NIC, FPGA처럼 **벤더별 설정이 필요한 장치를 Kubernetes에 알려 주는 확장 방식**입니다. Kubernetes 코드를 고치지 않고, 벤더가 만든 플러그인을 노드에 배포(주로 DaemonSet)해 사용합니다.\n\n## 한 줄 정의\n\n노드의 특수 장치를 **kubelet에 등록해 Pod가 개수로 요청**할 수 있게 하는 플러그인.\n\n## 1. 동작 흐름\n\n1. 플러그인이 kubelet에 **gRPC**로 자신을 등록합니다(리소스 이름 예: `nvidia.com/gpu`).\n2. 장치 목록과 상태를 kubelet에 전달합니다.\n3. kubelet이 노드 상태에 장치 개수를 반영합니다.\n4. Pod가 `resources.limits`에 개수를 적어 요청합니다.\n\n```yaml\nresources:\n  limits:\n    nvidia.com/gpu: 1\n```\n\n## 2. 제약\n\n- 장치는 **정수 개수**로만 요청하며 초과 할당(overcommit)할 수 없습니다.\n- 컨테이너끼리 장치를 **공유할 수 없습니다.**\n- 장치 속성(메모리 크기, 모델 등)으로 세밀하게 고르기 어렵습니다. 이 한계를 보완하는 방식이 [DRA](/topics/dra)입니다.\n\n## 3. 상태\n\nKubernetes **v1.26부터 Stable**입니다.\n\n## 관련 용어\n\n- [DRA (Dynamic Resource Allocation)](/topics/dra)\n- [MIG (Multi-Instance GPU)](/topics/mig)\n- [AI 가속기](/topics/ai-accelerator)\n\n## 출처\n\n- [Kubernetes 문서 — Device Plugins](https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/device-plugins/)",
+    "related": [
+      "dra",
+      "mig",
+      "ai-accelerator"
+    ]
+  },
+  {
+    "id": "dra",
+    "slug": "dra",
+    "title": "DRA (Dynamic Resource Allocation)",
+    "category": "topic",
+    "visibility": "published",
+    "createdAt": "2026-12-22T00:00:00.000Z",
+    "updatedAt": "2026-12-22T00:00:00.000Z",
+    "tags": [
+      "ai-101",
+      "topic",
+      "kubernetes",
+      "gpu",
+      "scheduling"
+    ],
+    "sourceUrl": "https://kubernetes.io/docs/concepts/scheduling-eviction/dynamic-resource-allocation/",
+    "body": "# DRA (Dynamic Resource Allocation)\n\n**DRA**는 GPU 같은 장치를 Pod가 **조건을 적어 요청하고 나눠 쓸 수 있게** 하는 Kubernetes의 리소스 할당 기능입니다. 저장 공간을 PersistentVolumeClaim으로 요청하는 방식과 비슷합니다.\n\n## 한 줄 정의\n\n장치를 개수가 아니라 **요청서(Claim)** 로 받아, 조건에 맞는 장치를 골라 할당하는 방식.\n\n## 1. 주요 리소스\n\n| 리소스 | 역할 |\n|--------|------|\n| **DeviceClass** | 선택할 수 있는 장치 종류 정의 |\n| **ResourceClaim** | 워크로드가 필요한 장치를 요청 |\n| **ResourceClaimTemplate** | Pod마다 Claim을 만들기 위한 틀 |\n| **ResourceSlice** | 드라이버가 노드의 장치 정보를 게시 |\n\n## 2. Device Plugin과 비교\n\n| 항목 | [Device Plugin](/topics/device-plugin) | DRA |\n|------|---------------|-----|\n| **요청 방식** | 컨테이너별 개수 | Claim 참조 |\n| **장치 고르기** | 속성 필터 없음 | **CEL** 식으로 속성 필터 |\n| **공유** | 불가 | 같은 Claim을 여러 컨테이너·Pod가 공유 |\n| **설정** | 노드 단위 | 워크로드 단위 |\n\n## 3. 사용 전 확인할 점\n\n- 장치 벤더의 **DRA 지원 드라이버**가 있어야 합니다.\n- 클러스터 버전을 확인합니다. 공식 문서 기준 **v1.35부터 Stable**이며, 처음 도입된 것은 v1.30입니다.\n\n## 관련 용어\n\n- [Device Plugin](/topics/device-plugin)\n- [MIG (Multi-Instance GPU)](/topics/mig)\n- [AI 가속기](/topics/ai-accelerator)\n\n## 출처\n\n- [Kubernetes 문서 — Dynamic Resource Allocation](https://kubernetes.io/docs/concepts/scheduling-eviction/dynamic-resource-allocation/)",
+    "related": [
+      "device-plugin",
+      "mig",
+      "ai-accelerator"
+    ]
   }
 ];
