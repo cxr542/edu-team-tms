@@ -619,5 +619,73 @@ export const GLOSSARY_SEED_ENTRIES = [
     "visibility": "published",
     "createdAt": "2026-12-14T00:00:00.000Z",
     "updatedAt": "2026-12-14T00:00:00.000Z"
+  },
+  {
+    "id": "npu",
+    "slug": "npu",
+    "title": "NPU (Neural Processing Unit)",
+    "category": "topic",
+    "visibility": "published",
+    "createdAt": "2026-12-22T00:00:00.000Z",
+    "updatedAt": "2026-12-22T00:00:00.000Z",
+    "tags": [
+      "ai-101",
+      "topic",
+      "hardware",
+      "accelerator",
+      "inference"
+    ],
+    "sourceUrl": "https://learn.microsoft.com/en-us/windows/ai/npu-devices/",
+    "body": "# NPU (Neural Processing Unit)\n\n**NPU**는 인공신경망 연산을 **빠르고 적은 전력**으로 처리하도록 설계한 AI 전용 프로세서입니다. 주로 스마트폰·PC 같은 기기 안에서의 추론과, 데이터센터의 추론 서버에 쓰입니다.\n\n## 한 줄 정의\n\n신경망의 **행렬 곱셈·합산 연산에 특화**한 AI 가속 칩.\n\n## 1. CPU·GPU와의 차이\n\n| 구분 | 강점 | 주 용도 |\n|------|------|---------|\n| **CPU** | 복잡한 분기·범용 처리 | 운영체제, 일반 프로그램 |\n| **GPU** | 대규모 병렬 연산, 높은 범용성 | 모델 학습·추론, 그래픽 |\n| **NPU** | 전력 대비 AI 연산 효율 | 추론, 기기 내(On-device) AI |\n\n## 2. 대표 사례\n\n- **기기 내장:** Apple Neural Engine, Qualcomm Hexagon, Intel Core Ultra 내장 NPU, AMD Ryzen AI\n- **데이터센터:** 리벨리온(Rebellions), 퓨리오사AI(FuriosaAI) 등의 추론용 NPU\n- **성능 단위:** **TOPS**(초당 조 단위 연산). 연산 정밀도(INT8 등)에 따라 값이 달라지므로 같은 조건끼리 비교합니다.\n\n## 3. 활용 시 확인할 점\n\n- 사용할 모델과 프레임워크를 **해당 칩의 SDK·컴파일러가 지원하는지** 먼저 확인합니다.\n- 일부 연산이 지원되지 않으면 CPU·GPU에서 처리되어 성능이 떨어질 수 있습니다.\n- 모델을 **양자화**해야 하는 경우가 많습니다.\n\n## 관련 용어\n\n- [AI 가속기](/topics/ai-accelerator)\n- [TPU (Tensor Processing Unit)](/topics/tpu) — Google이 만든 AI 전용 가속기\n- [오픈웨이트 모델](/topics/open-weight-model)\n\n## 출처\n\n- [Microsoft Learn — NPU devices](https://learn.microsoft.com/en-us/windows/ai/npu-devices/)",
+    "related": [
+      "ai-accelerator",
+      "tpu",
+      "open-weight-model"
+    ]
+  },
+  {
+    "id": "tpu",
+    "slug": "tpu",
+    "title": "TPU (Tensor Processing Unit)",
+    "category": "topic",
+    "visibility": "published",
+    "createdAt": "2026-12-22T00:00:00.000Z",
+    "updatedAt": "2026-12-22T00:00:00.000Z",
+    "tags": [
+      "ai-101",
+      "topic",
+      "hardware",
+      "accelerator",
+      "google"
+    ],
+    "sourceUrl": "https://cloud.google.com/tpu/docs/intro-to-tpu",
+    "body": "# TPU (Tensor Processing Unit)\n\n**TPU**는 Google이 머신러닝 연산을 위해 직접 설계한 **전용 반도체(ASIC)**입니다. Google 내부 서비스에 쓰이며, 외부 사용자는 **Google Cloud의 Cloud TPU**로 빌려 씁니다.\n\n## 한 줄 정의\n\n텐서(다차원 배열)의 **대규모 행렬 연산**에 맞춰 Google이 만든 AI 가속기.\n\n## 1. 특징\n\n| 항목 | 설명 |\n|------|------|\n| **구조** | 행렬 곱셈 장치(시스톨릭 어레이) 중심 |\n| **용도** | 대형 모델 학습과 추론 |\n| **확장** | 여러 칩을 고속으로 연결한 **Pod·슬라이스** 단위 구성 |\n| **소프트웨어** | JAX, TensorFlow, PyTorch(XLA) 등 |\n\n## 2. GPU·NPU와의 관계\n\n- **GPU**는 범용성이 높고 여러 클라우드와 자체 서버에서 쓸 수 있습니다.\n- **TPU**는 Google Cloud 중심으로 제공되며, 큰 행렬 연산에서 효율이 높습니다.\n- 넓은 의미에서 TPU는 [NPU](/topics/npu)처럼 **신경망 전용 가속기** 계열에 속합니다. 일반적으로 NPU는 기기 내장·추론용 칩을, TPU는 Google의 제품을 가리킵니다.\n\n## 3. 활용 시 확인할 점\n\n- 코드가 XLA 컴파일 방식에 맞는지 확인합니다. 입력 크기가 자주 바뀌면 재컴파일로 느려질 수 있습니다.\n- 사용할 수 있는 리전·할당량과 요금을 먼저 확인합니다.\n\n## 관련 용어\n\n- [AI 가속기](/topics/ai-accelerator)\n- [NPU (Neural Processing Unit)](/topics/npu)\n- [Google Gemini](/topics/gemini)\n\n## 출처\n\n- [Google Cloud — TPU 소개](https://cloud.google.com/tpu/docs/intro-to-tpu)",
+    "related": [
+      "ai-accelerator",
+      "npu",
+      "gemini"
+    ]
+  },
+  {
+    "id": "ai-accelerator",
+    "slug": "ai-accelerator",
+    "title": "AI 가속기 (AI Accelerator)",
+    "category": "topic",
+    "tags": [
+      "ai-101",
+      "topic",
+      "hardware",
+      "accelerator"
+    ],
+    "sourceUrl": "https://cloud.google.com/discover/gpu-for-ai",
+    "body": "# AI 가속기 (AI Accelerator)\n\n**AI 가속기**는 AI 학습과 추론에 많이 쓰이는 **행렬·텐서 연산을 CPU보다 빠르고 효율적으로** 처리하는 하드웨어를 통틀어 부르는 말입니다. GPU, [TPU](/topics/tpu), [NPU](/topics/npu) 등이 여기에 속합니다.\n\n## 한 줄 정의\n\nAI 연산을 CPU 대신 맡아 **속도와 전력 효율을 높이는** 전용·병렬 처리 칩.\n\n## 1. 종류\n\n| 종류 | 특징 | 대표 예 |\n|------|------|---------|\n| **GPU** | 범용 병렬 처리, 생태계가 넓음 | NVIDIA, AMD |\n| **TPU** | Google이 설계한 AI 전용 ASIC | Cloud TPU |\n| **NPU** | 신경망 연산 특화, 전력 효율 | 스마트폰·PC 내장, 추론용 서버 칩 |\n| **FPGA** | 회로를 다시 구성할 수 있음 | 저지연·특수 용도 |\n| **기타 ASIC** | 특정 작업에 맞춰 설계 | AWS Trainium·Inferentia |\n\n## 2. 학습용과 추론용\n\n- **학습:** 많은 메모리와 연산량, 칩 사이의 **고속 연결**이 중요합니다.\n- **추론:** 응답 지연, 처리량, **전력·비용 효율**이 중요합니다.\n\n## 3. 선택할 때 확인할 점\n\n- 사용하는 프레임워크와 모델을 지원하는 **소프트웨어 생태계**(드라이버, 라이브러리, 컴파일러)\n- 모델이 올라갈 **메모리 용량**과 대역폭\n- 클라우드 리전·할당량 또는 구매 납기, 총비용\n\n## 관련 용어\n\n- [NPU (Neural Processing Unit)](/topics/npu)\n- [TPU (Tensor Processing Unit)](/topics/tpu)\n- [MIG (Multi-Instance GPU)](/topics/mig) — GPU 하나를 나눠 쓰는 기술\n\n## 출처\n\n- [Google Cloud — GPU for AI](https://cloud.google.com/discover/gpu-for-ai)",
+    "related": [
+      "npu",
+      "tpu",
+      "mig"
+    ],
+    "visibility": "published",
+    "createdAt": "2026-12-22T00:00:00.000Z",
+    "updatedAt": "2026-12-22T00:00:00.000Z"
   }
 ];
