@@ -7,6 +7,11 @@
 
 ## 2026-12-22
 
+### [수정] fix(glossary): 수정 창에 과목 태그 선택 위치 안내 추가
+
+- fix(glossary): 수정 창에 과목 태그 선택 위치 안내 추가
+- PR #359: https://github.com/cxr542/edu-team-tms/pull/359
+
 ### [신규] feat(glossary): 프롬프트·RAG·LLM 항목 추가
 
 - feat(glossary): 프롬프트·RAG·LLM 항목 추가
