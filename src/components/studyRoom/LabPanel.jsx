@@ -2,17 +2,21 @@ import React, { useState } from 'react';
 import { studyStore } from '../../hooks/useStudyRoom.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
 
-function LabForm({ role, onClose, onSaved }) {
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
+function LabForm({ role, item, onClose, onSaved }) {
+  const [title, setTitle] = useState(item?.title || '');
+  const [description, setDescription] = useState(item?.description || '');
   const [file, setFile] = useState(null);
-  const [url, setUrl] = useState('');
+  const [url, setUrl] = useState(item?.url || '');
   const [error, setError] = useState('');
 
   const submit = async (e) => {
     e.preventDefault();
     try {
-      await studyStore.addLab(role, { title, description, url, html: file ? await file.text() : null });
+      const html = file ? await file.text() : null;
+      // HTML 파일을 새로 고르면 기존 링크 대신 그 파일을 쓴다.
+      const input = { title, description, html, url: html && url === item?.url ? '' : url };
+      if (item) await studyStore.editLab(role, item.id, input);
+      else await studyStore.addLab(role, input);
       await onSaved();
       onClose();
     } catch (err) {
@@ -22,7 +26,7 @@ function LabForm({ role, onClose, onSaved }) {
 
   return (
     <form className="study-card study-form" onSubmit={submit}>
-      <h2>실험을 올려 주세요.</h2>
+      <h2>{item ? '실험을 수정해 주세요.' : '실험을 올려 주세요.'}</h2>
       <label>
         제목
         <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} required autoFocus />
@@ -49,19 +53,19 @@ function LabForm({ role, onClose, onSaved }) {
 }
 
 export default function LabPanel({ role, items, onChanged }) {
-  const [adding, setAdding] = useState(false);
+  const [form, setForm] = useState(null); // null | { item? }
   const [openId, setOpenId] = useState(null);
   const [removing, setRemoving] = useState(null);
   const [error, setError] = useState('');
   const open = items.find((i) => i.id === openId);
 
-  if (adding && role.isAdmin) return <LabForm role={role} onClose={() => setAdding(false)} onSaved={onChanged} />;
+  if (form && role.isAdmin) return <LabForm role={role} item={form.item} onClose={() => setForm(null)} onSaved={onChanged} />;
 
   return (
     <>
       <div className="study-bar">
         <h2>실험 {items.length}개</h2>
-        {role.isAdmin && <button type="button" className="study-btn" onClick={() => setAdding(true)}>실험 올리기</button>}
+        {role.isAdmin && <button type="button" className="study-btn" onClick={() => setForm({})}>실험 올리기</button>}
       </div>
       {error && <p className="study-error" role="alert">{error}</p>}
       {items.length === 0 && <p className="study-card">아직 실험이 없습니다.</p>}
@@ -79,6 +83,7 @@ export default function LabPanel({ role, items, onChanged }) {
                   {openId === item.id ? '닫기' : '열기'}
                 </button>
               )}
+              {role.isAdmin && <button type="button" className="study-link" onClick={() => setForm({ item })}>수정</button>}
               {role.isAdmin && <button type="button" className="study-link" onClick={() => setRemoving(item)}>삭제</button>}
             </div>
           </div>

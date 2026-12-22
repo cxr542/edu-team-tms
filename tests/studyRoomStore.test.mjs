@@ -128,3 +128,16 @@ describe('study store', () => {
     expect(await store.listLab()).toHaveLength(1);
   });
 });
+
+describe('lab edit', () => {
+  it('admin edits title and keeps content, or swaps html for a url; member cannot', async () => {
+    const { store } = setup();
+    const id = await store.addLab(admin, { title: '퀴즈', html: '<p>1</p>' });
+    await store.editLab(admin, id, { title: '새 퀴즈', description: '설명' });
+    expect((await store.listLab())[0]).toMatchObject({ id, title: '새 퀴즈', html: '<p>1</p>', url: null });
+    await store.editLab(admin, id, { title: '새 퀴즈', url: 'https://a.b' });
+    expect((await store.listLab())[0]).toMatchObject({ html: null, url: 'https://a.b' });
+    await expect(store.editLab(admin, id, { title: 'x', url: 'javascript:1' })).rejects.toThrow();
+    await expect(store.editLab(member, id, { title: 'x' })).rejects.toThrow('권한이 없습니다.');
+  });
+});

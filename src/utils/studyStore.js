@@ -148,16 +148,30 @@ export function createStudyStore(backend, { now = () => Date.now(), newId = () =
     await commit([del('posts', id), ...replies.map((r) => del('posts', r.id))]);
   }
 
-  async function addLab(role, input) {
-    requireAdmin(role);
+  function labItem(input) {
     const title = requireText(input.title, '제목을');
     const html = input.html || null;
     const url = String(input.url || '').trim() || null;
     if (Boolean(html) === Boolean(url)) throw new Error('HTML 파일과 링크 중 하나만 넣어 주세요.');
     if (url && !/^https?:\/\//i.test(url)) throw new Error('http 또는 https 주소만 넣을 수 있습니다.');
-    const item = { id: newId(), title, description: String(input.description || '').trim(), html, url, createdAt: now() };
+    return { title, description: String(input.description || '').trim(), html, url };
+  }
+
+  async function addLab(role, input) {
+    requireAdmin(role);
+    const item = { id: newId(), ...labItem(input), createdAt: now() };
     await commit([put('lab', item)]);
     return item.id;
+  }
+
+  async function editLab(role, id, input) {
+    requireAdmin(role);
+    const before = await backend.get('lab', id);
+    if (!before) throw new Error('실험을 찾을 수 없습니다.');
+    // 파일도 링크도 새로 주지 않으면 지금 내용을 그대로 둔다.
+    const changed = input.html || String(input.url || '').trim();
+    const item = labItem(changed ? input : { ...input, html: before.html, url: before.url });
+    await commit([put('lab', { ...item, id, createdAt: before.createdAt })]);
   }
 
   async function deleteLab(role, id) {
@@ -174,6 +188,7 @@ export function createStudyStore(backend, { now = () => Date.now(), newId = () =
     editPost: serial(editPost),
     deletePost: serial(deletePost),
     addLab: serial(addLab),
+    editLab: serial(editLab),
     deleteLab: serial(deleteLab),
     listLectures: async () => oldestFirst(await backend.getAll('lectures')),
     listPosts: async (lectureId) => oldestFirst(await of('posts', lectureId)),

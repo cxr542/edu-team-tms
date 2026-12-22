@@ -1,10 +1,13 @@
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import { pdfAssetOptions } from './studyPdfAssets.js';
 
 /** pdf.js 는 크기가 커서 학습실에서 PDF를 처음 열 때만 불러온다. */
 export async function openPdf(blob) {
   const pdfjs = await import('pdfjs-dist');
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
-  const task = pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) });
+  const task = pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()),
+    ...pdfAssetOptions(import.meta.env.BASE_URL),
+  });
   try {
     return { doc: await task.promise, close: () => task.destroy() };
   } catch (cause) {

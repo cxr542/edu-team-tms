@@ -3,11 +3,16 @@ import React, { useEffect, useRef } from 'react';
 export default function ConfirmDialog({ title, message, confirmLabel, onConfirm, onCancel }) {
   const ref = useRef(null);
 
+  // 개발 모드에서는 effect 가 두 번 돌기 때문에, 연 버튼은 처음 렌더할 때 한 번만 기억한다.
+  const opener = useRef(document.activeElement);
+
   useEffect(() => {
-    const opener = document.activeElement;
-    ref.current.showModal();
+    const dialog = ref.current;
+    const openedBy = opener.current;
+    if (!dialog.open) dialog.showModal();
     return () => {
-      if (opener?.isConnected) opener.focus();
+      dialog.close();
+      if (openedBy?.isConnected) openedBy.focus();
     };
   }, []);
 
