@@ -769,12 +769,15 @@ export const GLOSSARY_SEED_ENTRIES = [
       "llm"
     ],
     "sourceUrl": "https://arxiv.org/abs/2108.07258",
-    "body": "# 파운데이션 모델 (Foundation Model)\n\n**파운데이션 모델**은 대규모의 다양한 데이터로 미리 학습해, **여러 가지 작업의 바탕으로 가져다 쓸 수 있는 AI 모델**입니다. 작업마다 모델을 처음부터 만들지 않고, 하나의 모델을 용도에 맞게 조정해 씁니다. 2021년 스탠퍼드 HAI의 연구센터(CRFM) 보고서에서 이 용어를 제안했습니다.\n\n## 한 줄 정의\n\n폭넓게 **사전 학습**되어 다양한 작업에 **적용할 수 있는 기반 모델**.\n\n## 1. LLM과의 차이\n\n| 용어 | 범위 |\n|------|------|\n| **파운데이션 모델** | 텍스트·이미지·음성 등 여러 형태의 데이터를 다루는 기반 모델 전체 |\n| **LLM** | 그중 **언어(텍스트)** 를 중심으로 학습한 대규모 모델 |\n\n## 2. 용도에 맞게 쓰는 방법\n\n- **프롬프트:** 지시와 예시를 입력에 적어 원하는 결과를 끌어냅니다.\n- **RAG(검색 증강 생성):** 외부 문서를 검색해 함께 입력합니다. 모델 자체는 바꾸지 않습니다.\n- **파인튜닝(Fine-tuning):** 추가 데이터로 모델의 가중치를 조정합니다.\n\n## 3. 주의할 점\n\n- 학습 데이터의 **편향과 오류**가 이 모델을 바탕으로 한 서비스에 함께 이어질 수 있습니다.\n- 사실이 아닌 내용을 그럴듯하게 만드는 **환각(Hallucination)** 이 생길 수 있어 확인이 필요합니다.\n- 모델마다 **라이선스와 공개 범위**가 다릅니다.\n\n## 관련 용어\n\n- [오픈웨이트 모델](/topics/open-weight-model)\n- [클로즈드 모델](/topics/closed-model)\n- [서빙 (Model Serving)](/topics/model-serving)\n- [프런티어 모델](/topics/frontier-model)\n\n## 출처\n\n- [Stanford CRFM — On the Opportunities and Risks of Foundation Models](https://arxiv.org/abs/2108.07258)",
+    "body": "# 파운데이션 모델 (Foundation Model)\n\n**파운데이션 모델**은 대규모의 다양한 데이터로 미리 학습해, **여러 가지 작업의 바탕으로 가져다 쓸 수 있는 AI 모델**입니다. 작업마다 모델을 처음부터 만들지 않고, 하나의 모델을 용도에 맞게 조정해 씁니다. 2021년 스탠퍼드 HAI의 연구센터(CRFM) 보고서에서 이 용어를 제안했습니다.\n\n## 한 줄 정의\n\n폭넓게 **사전 학습**되어 다양한 작업에 **적용할 수 있는 기반 모델**.\n\n## 1. LLM과의 차이\n\n| 용어 | 범위 |\n|------|------|\n| **파운데이션 모델** | 텍스트·이미지·음성 등 여러 형태의 데이터를 다루는 기반 모델 전체 |\n| **LLM** | 그중 **언어(텍스트)** 를 중심으로 학습한 대규모 모델 |\n\n## 2. 용도에 맞게 쓰는 방법\n\n- **프롬프트:** 지시와 예시를 입력에 적어 원하는 결과를 끌어냅니다.\n- **RAG(검색 증강 생성):** 외부 문서를 검색해 함께 입력합니다. 모델 자체는 바꾸지 않습니다.\n- **파인튜닝(Fine-tuning):** 추가 데이터로 모델의 가중치를 조정합니다.\n\n## 3. 주의할 점\n\n- 학습 데이터의 **편향과 오류**가 이 모델을 바탕으로 한 서비스에 함께 이어질 수 있습니다.\n- 사실이 아닌 내용을 그럴듯하게 만드는 **환각(Hallucination)** 이 생길 수 있어 확인이 필요합니다.\n- 모델마다 **라이선스와 공개 범위**가 다릅니다.\n\n## 관련 용어\n\n- [오픈웨이트 모델](/topics/open-weight-model)\n- [클로즈드 모델](/topics/closed-model)\n- [서빙 (Model Serving)](/topics/model-serving)\n- [프런티어 모델](/topics/frontier-model)\n- [프롬프트](/topics/prompt)\n- [RAG (검색 증강 생성)](/topics/rag)\n- [LLM (대규모 언어 모델)](/topics/llm)\n\n## 출처\n\n- [Stanford CRFM — On the Opportunities and Risks of Foundation Models](https://arxiv.org/abs/2108.07258)",
     "related": [
+      "llm",
       "open-weight-model",
       "closed-model",
       "model-serving",
-      "frontier-model"
+      "frontier-model",
+      "prompt",
+      "rag"
     ],
     "visibility": "published",
     "createdAt": "2026-12-22T00:00:00.000Z",
@@ -797,6 +800,73 @@ export const GLOSSARY_SEED_ENTRIES = [
       "foundation-model",
       "open-weight-model",
       "closed-model"
+    ],
+    "visibility": "published",
+    "createdAt": "2026-12-22T00:00:00.000Z",
+    "updatedAt": "2026-12-22T00:00:00.000Z"
+  },
+  {
+    "id": "prompt",
+    "slug": "prompt",
+    "title": "프롬프트 (Prompt)",
+    "category": "topic",
+    "tags": [
+      "ai-101",
+      "topic",
+      "prompt",
+      "llm"
+    ],
+    "sourceUrl": "https://arxiv.org/abs/2107.13586",
+    "body": "# 프롬프트 (Prompt)\n\n**프롬프트**는 AI 모델에게 **원하는 작업을 알려 주는 입력**입니다. 질문 한 줄일 수도 있고, 역할·배경 자료·출력 형식까지 적은 긴 지시문일 수도 있습니다. 같은 모델이라도 프롬프트에 따라 결과가 달라집니다.\n\n## 한 줄 정의\n\n모델의 답을 이끌어 내기 위해 **입력하는 지시와 자료**.\n\n## 1. 잘 쓰기 위한 요소\n\n| 요소 | 적는 내용 |\n|------|------|\n| **목표** | 무엇을 왜 만드는지 |\n| **배경** | 대상 독자, 상황, 참고 자료 |\n| **제약** | 분량, 말투, 지켜야 할 것 |\n| **출력 형식** | 표, 목록, 문단 등 |\n| **예시** | 원하는 결과의 본보기 |\n\n## 2. 자주 쓰는 방식\n\n- **제로샷(Zero-shot):** 예시 없이 지시만 줍니다.\n- **퓨샷(Few-shot):** 예시를 몇 개 함께 줍니다.\n- **단계적 사고 요청:** 풀이 과정을 나누어 생각하도록 요청합니다.\n\n## 3. 주의할 점\n\n- 프롬프트를 잘 써도 **사실 확인**은 필요합니다.\n- **개인정보·대외비**는 허용된 서비스인지 확인한 뒤 입력합니다.\n- 외부 문서에 숨은 지시가 모델의 동작을 바꾸는 **프롬프트 인젝션**에 주의합니다.\n\n## 관련 용어\n\n- [RAG (검색 증강 생성)](/topics/rag)\n- [파운데이션 모델](/topics/foundation-model)\n- [LLM (대규모 언어 모델)](/topics/llm)\n\n## 출처\n\n- [Pre-train, Prompt, and Predict: 프롬프트 방법 서베이 (arXiv 2107.13586)](https://arxiv.org/abs/2107.13586)",
+    "related": [
+      "llm",
+      "rag",
+      "foundation-model"
+    ],
+    "visibility": "published",
+    "createdAt": "2026-12-22T00:00:00.000Z",
+    "updatedAt": "2026-12-22T00:00:00.000Z"
+  },
+  {
+    "id": "rag",
+    "slug": "rag",
+    "title": "RAG (검색 증강 생성)",
+    "category": "topic",
+    "tags": [
+      "ai-101",
+      "topic",
+      "rag",
+      "llm"
+    ],
+    "sourceUrl": "https://arxiv.org/abs/2005.11401",
+    "body": "# RAG (Retrieval-Augmented Generation)\n\n**RAG(검색 증강 생성)**는 질문과 관련된 자료를 **먼저 검색한 뒤, 그 내용을 함께 모델에 입력해 답을 생성**하는 방식입니다. 모델이 학습하지 않은 사내 문서나 최신 자료를 바탕으로 답하게 할 때 씁니다. 모델의 가중치는 바꾸지 않습니다.\n\n## 한 줄 정의\n\n**검색한 자료를 근거로** AI가 답을 생성하게 하는 방식.\n\n## 1. 동작 흐름\n\n| 단계 | 하는 일 |\n|------|------|\n| **준비** | 문서를 잘게 나누고(Chunking) 검색할 수 있게 색인합니다. 벡터 DB를 많이 씁니다. |\n| **검색** | 질문과 가까운 문서 조각을 찾습니다. |\n| **생성** | 찾은 조각을 질문과 함께 [프롬프트](/topics/prompt)에 넣어 답을 만듭니다. |\n\n## 2. 파인튜닝과의 차이\n\n| 항목 | RAG | 파인튜닝 |\n|------|-----|------|\n| **바꾸는 것** | 입력에 넣는 자료 | 모델의 가중치 |\n| **자료 갱신** | 문서와 색인 갱신 | 다시 학습 |\n| **근거 제시** | 검색한 문서를 함께 보여 줄 수 있음 | 근거 문서를 바로 알기 어려움 |\n\n## 3. 주의할 점\n\n- **검색 결과가 틀리거나 빠지면** 답도 틀릴 수 있습니다.\n- 환각을 줄일 수는 있지만 **없애지는 못합니다.**\n- 검색 단계에서 **문서 접근 권한**을 지켜야 합니다.\n\n## 관련 용어\n\n- [프롬프트](/topics/prompt)\n- [파운데이션 모델](/topics/foundation-model)\n- [LLM (대규모 언어 모델)](/topics/llm)\n\n## 출처\n\n- [Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks (arXiv 2005.11401)](https://arxiv.org/abs/2005.11401)",
+    "related": [
+      "llm",
+      "prompt",
+      "foundation-model"
+    ],
+    "visibility": "published",
+    "createdAt": "2026-12-22T00:00:00.000Z",
+    "updatedAt": "2026-12-22T00:00:00.000Z"
+  },
+  {
+    "id": "llm",
+    "slug": "llm",
+    "title": "LLM (대규모 언어 모델)",
+    "category": "topic",
+    "tags": [
+      "ai-101",
+      "topic",
+      "llm",
+      "model"
+    ],
+    "sourceUrl": "https://arxiv.org/abs/2303.18223",
+    "body": "# LLM (Large Language Model)\n\n**LLM(대규모 언어 모델)**은 대량의 텍스트로 학습해 **문장을 이해하고 만들어 내는 AI 모델**입니다. 앞의 내용을 보고 **다음에 올 토큰(단어 조각)을 예측**하는 일을 반복해 답을 만듭니다. ChatGPT, Gemini, Claude 같은 대화형 서비스가 LLM을 바탕으로 합니다.\n\n## 한 줄 정의\n\n대량의 텍스트로 학습한 **대규모 언어 AI 모델**.\n\n## 1. 알아 둘 용어\n\n| 용어 | 의미 |\n|------|------|\n| **토큰(Token)** | 모델이 글을 처리하는 단위 |\n| **파라미터(Parameter)** | 학습으로 정해지는 모델 내부의 값 |\n| **컨텍스트 윈도(Context Window)** | 한 번에 참고할 수 있는 입력·출력의 길이 |\n| **추론(Inference)** | 학습된 모델이 답을 계산하는 것 |\n\n## 2. 할 수 있는 일\n\n- 질문 답변, 요약, 번역\n- 글·코드 작성과 수정\n- 도구를 연결해 여러 단계의 작업 수행(에이전트)\n\n## 3. 주의할 점\n\n- 사실이 아닌 내용을 그럴듯하게 만드는 **환각(Hallucination)** 이 생길 수 있습니다.\n- 학습 시점 이후의 정보는 모를 수 있어, [RAG](/topics/rag)나 검색을 함께 씁니다.\n- 결과는 [프롬프트](/topics/prompt)에 따라 달라집니다.\n\n## 관련 용어\n\n- [파운데이션 모델](/topics/foundation-model)\n- [프롬프트](/topics/prompt)\n- [RAG (검색 증강 생성)](/topics/rag)\n- [서빙 (Model Serving)](/topics/model-serving)\n\n## 출처\n\n- [A Survey of Large Language Models (arXiv 2303.18223)](https://arxiv.org/abs/2303.18223)",
+    "related": [
+      "foundation-model",
+      "prompt",
+      "rag",
+      "model-serving"
     ],
     "visibility": "published",
     "createdAt": "2026-12-22T00:00:00.000Z",
