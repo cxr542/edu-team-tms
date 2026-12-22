@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-22
+
+### [신규] feat(glossary): add NPU, TPU and AI accelerator entries
+
+- feat(glossary): add NPU, TPU and AI accelerator entries
+- PR #353: https://github.com/cxr542/edu-team-tms/pull/353
+
 ## 2026-12-18
 
 ### [신규] feat(lecture-guide): 같은 제목 제출 승인 시 기존 가이드 교체
