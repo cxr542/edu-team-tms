@@ -149,3 +149,18 @@ export function autoLinkGlossaryHtml(html, terms, currentSlug) {
 
   return result.join('');
 }
+
+/**
+ * 본문 링크의 href에서 용어 slug를 읽는다. 용어 링크가 아니면 null.
+ * 지원: `/topics|hubs|stories/slug`(Wiki 경로), `#slug`, `slug`, `?slug=`.
+ */
+export function glossarySlugFromHref(href) {
+  const value = String(href ?? '').trim();
+  if (!value || /^[a-z][a-z0-9+.-]*:/i.test(value) || value.startsWith('//')) return null;
+  if (value.startsWith('#')) return value.slice(1) || null;
+  const query = value.match(/[?&]slug=([^&#]+)/);
+  if (query) return query[1];
+  const wikiPath = value.match(/^\/(?:topics|hubs|stories)\/([^/?#]+)\/?(?:[?#].*)?$/);
+  if (wikiPath) return wikiPath[1];
+  return value.includes('/') ? null : value;
+}
