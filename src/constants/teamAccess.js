@@ -25,6 +25,7 @@ export const TEAM_COMMON_MODULES = new Set([
   'glossary-quiz',
   'docs',
   'academizer',
+  'study-room',
 ]);
 
 /** 실험·베타 메뉴 */

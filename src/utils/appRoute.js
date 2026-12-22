@@ -43,6 +43,7 @@ const APP_MODULES = new Set([
   'glossary-quiz',
   'automation',
   'studio',
+  'study-room',
 ]);
 
 /** 옛 module 쿼리 → 현재 모듈 id (북마크 호환) */

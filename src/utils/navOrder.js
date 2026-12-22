@@ -8,7 +8,7 @@ export const NAV_ORDER_STORAGE_KEY = 'tms-nav-order-v1';
  * 새 메뉴가 생기면 저장된 순서 맨 뒤에 붙는다(applyNavOrder).
  */
 export const NAV_GROUP_DEFAULT_ORDER = {
-  common: ['ledger', 'announcements', 'csr', 'lunch', 'meeting-minutes', 'kanban', 'academizer', 'ai-office'],
+  common: ['ledger', 'announcements', 'csr', 'lunch', 'meeting-minutes', 'kanban', 'academizer', 'study-room', 'ai-office'],
   memberWork: ['journal', 'competency', 'lecture-guide', 'lecture-journal'],
   experimental: ['cloud-chatbot'],
   // 'studio'(아카데미 스튜디오)는 2026-12-09 개발 중단으로 메뉴에서 뺐다. 화면·경로는 그대로라 다시 넣으면 살아난다.

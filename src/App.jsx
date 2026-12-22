@@ -54,6 +54,7 @@ import { isViewerMode, formatPublishedAt } from './utils/appMode';
 import { URL_ACCESS_ADMIN } from './constants/teamAccess';
 import { isAdminGateUnlocked } from './constants/adminGate';
 import { parseAppRoute } from './utils/appRoute';
+import { resolveStudyRoomRole } from './utils/studyRoomAccess';
 import AdminGatePage from './components/AdminGatePage';
 import {
   canEditLedger,
@@ -111,6 +112,8 @@ import './pages/GlossaryPage.css';
 const GlossaryPage = lazy(() => import('./pages/GlossaryPage'));
 import './pages/GlossaryQuizPage.css';
 const GlossaryQuizPage = lazy(() => import('./pages/GlossaryQuizPage'));
+import './pages/StudyRoomPage.css';
+const StudyRoomPage = lazy(() => import('./pages/StudyRoomPage'));
 import './pages/AutomationRoutinesPage.css';
 const AutomationRoutinesPage = lazy(() => import('./pages/AutomationRoutinesPage'));
 import './pages/LectureJournalPage.css';
@@ -1051,6 +1054,8 @@ export default function App() {
         />
       ) : displayModule === 'glossary-quiz' ? (
         <GlossaryQuizPage />
+      ) : displayModule === 'study-room' && !isViewer ? (
+        <StudyRoomPage role={resolveStudyRoomRole(appRoute)} />
       ) : displayModule === 'studio' && !isViewer ? (
         <StudioPage />
       ) : displayModule === 'automation' && !isViewer ? (
