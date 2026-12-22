@@ -7,6 +7,11 @@
 
 ## 2026-12-22
 
+### [신규] feat(glossary): add Device Plugin and DRA entries
+
+- feat(glossary): add Device Plugin and DRA entries
+- PR #354: https://github.com/cxr542/edu-team-tms/pull/354
+
 ### [신규] feat(glossary): add NPU, TPU and AI accelerator entries
 
 - feat(glossary): add NPU, TPU and AI accelerator entries
