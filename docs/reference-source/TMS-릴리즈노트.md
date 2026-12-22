@@ -7,6 +7,11 @@
 
 ## 2026-12-22
 
+### [수정] fix(glossary): restore spacing and list indentation in term bodies
+
+- fix(glossary): restore spacing and list indentation in term bodies
+- PR #355: https://github.com/cxr542/edu-team-tms/pull/355
+
 ### [신규] feat(glossary): add Device Plugin and DRA entries
 
 - feat(glossary): add Device Plugin and DRA entries
