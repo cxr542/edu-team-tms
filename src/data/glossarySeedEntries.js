@@ -733,5 +733,28 @@ export const GLOSSARY_SEED_ENTRIES = [
       "mig",
       "ai-accelerator"
     ]
+  },
+  {
+    "id": "model-serving",
+    "slug": "model-serving",
+    "title": "서빙 (Model Serving)",
+    "category": "topic",
+    "tags": [
+      "ai-101",
+      "topic",
+      "inference",
+      "serving",
+      "mlops"
+    ],
+    "sourceUrl": "https://docs.vllm.ai/en/latest/",
+    "body": "# 서빙 (Model Serving)\n\n**서빙(Serving)**은 학습이 끝난 AI 모델을 **서비스로 띄워, 요청이 오면 결과를 돌려주도록 운영하는 것**입니다. 모델 파일만 있어서는 사용할 수 없고, API 서버·GPU 메모리 관리·확장 같은 운영 요소가 필요합니다.\n\n## 한 줄 정의\n\n모델을 **API 형태로 제공해 추론 요청을 안정적으로 처리**하는 일.\n\n## 1. 학습·추론·서빙\n\n| 구분 | 의미 |\n|------|------|\n| **학습(Training)** | 데이터로 모델의 가중치를 만드는 과정 |\n| **추론(Inference)** | 완성된 모델이 입력을 받아 결과를 계산하는 것 |\n| **서빙(Serving)** | 추론을 여러 사용자에게 서비스로 제공하는 운영 체계 |\n\n## 2. 주요 지표\n\n- **지연 시간(Latency):** 응답까지 걸리는 시간. LLM은 **첫 토큰까지의 시간(TTFT)**을 따로 봅니다.\n- **처리량(Throughput):** 단위 시간에 처리하는 요청 수 또는 토큰 수.\n- **동시 처리 수:** 한 번에 감당할 수 있는 요청 수.\n- **비용:** GPU 사용 시간 대비 처리량.\n\n## 3. 성능을 높이는 방법\n\n- **배치 처리:** 여러 요청을 묶어 GPU를 효율적으로 씁니다. LLM에서는 **Continuous Batching**을 많이 씁니다.\n- **양자화:** 가중치 정밀도를 낮춰 메모리 사용량을 줄입니다.\n- **캐시:** 이미 계산한 내용(KV 캐시 등)을 다시 사용합니다.\n- **자동 확장:** 요청량에 따라 서버 수를 조절합니다.\n\n## 4. 대표 도구\n\n- **vLLM, TensorRT-LLM:** LLM 추론 엔진\n- **Ollama:** PC·소규모 서버에서 간편하게 실행\n- **KServe, Triton Inference Server:** 모델 배포·운영 플랫폼\n\n## 관련 용어\n\n- [AI 가속기](/topics/ai-accelerator)\n- [오픈웨이트 모델](/topics/open-weight-model)\n- [HPA (Horizontal Pod Autoscaler)](/topics/hpa)\n\n## 출처\n\n- [vLLM 문서](https://docs.vllm.ai/en/latest/)",
+    "related": [
+      "ai-accelerator",
+      "open-weight-model",
+      "hpa"
+    ],
+    "visibility": "published",
+    "createdAt": "2026-12-22T00:00:00.000Z",
+    "updatedAt": "2026-12-22T00:00:00.000Z"
   }
 ];
