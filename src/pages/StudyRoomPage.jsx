@@ -1,12 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { useStudyRoom } from '../hooks/useStudyRoom.js';
+import LabPanel from '../components/studyRoom/LabPanel.jsx';
 import LectureDetail from '../components/studyRoom/LectureDetail.jsx';
 import LectureForm from '../components/studyRoom/LectureForm.jsx';
 import LectureList from '../components/studyRoom/LectureList.jsx';
 
 function StudyRoom({ role: { isAdmin, userCode } }) {
   const role = useMemo(() => ({ isAdmin, userCode }), [isAdmin, userCode]);
-  const { loading, error, lectures, progress, reload } = useStudyRoom();
+  const { loading, error, lectures, lab, progress, reload } = useStudyRoom();
   const [view, setView] = useState({ name: 'list' });
   const current = lectures.find((l) => l.id === view.id);
   const toList = () => setView({ name: 'list' });
@@ -16,7 +17,13 @@ function StudyRoom({ role: { isAdmin, userCode } }) {
   return (
     <>
       {error && <p className="study-error" role="alert">{error}</p>}
-      {view.name === 'form' && role.isAdmin ? (
+      <div className="study-tabs" role="group" aria-label="학습실 구분">
+        <button type="button" aria-pressed={view.name !== 'lab'} onClick={toList}>강의</button>
+        <button type="button" aria-pressed={view.name === 'lab'} onClick={() => setView({ name: 'lab' })}>실험실</button>
+      </div>
+      {view.name === 'lab' ? (
+        <LabPanel role={role} items={lab} onChanged={reload} />
+      ) : view.name === 'form' && role.isAdmin ? (
         <LectureForm
           role={role}
           lecture={current}
