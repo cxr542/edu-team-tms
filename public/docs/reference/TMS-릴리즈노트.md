@@ -7,6 +7,11 @@
 
 ## 2026-12-23
 
+### [신규] feat(study-room): 현황 대시보드, 끌어다 놓기, 제목·설명 추천
+
+- feat(study-room): 현황 대시보드, 끌어다 놓기, 제목·설명 추천
+- PR #362: https://github.com/cxr542/edu-team-tms/pull/362
+
 ### [신규] feat(study-room): 팀 학습실 메뉴 추가
 
 - feat(study-room): 팀 학습실 메뉴 추가
