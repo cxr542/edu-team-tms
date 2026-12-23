@@ -26,6 +26,12 @@ describe('suggestFromPages', () => {
     expect(suggestFromPages([[item('CMP\u0001기반기술', 10, 500, 40)]], 'x.pdf').title).toBe('CMP 기반기술');
   });
 
+  it('leaves out contents pages and the numbers in front of headings', () => {
+    const page = (text) => [item(text, 10, 700, 28)];
+    const pages = ['CMP핵심기술', 'CONTENTS', '1 1. 통합 가시성 (Visibility) 개념 정의', '2 2. 통합 인터페이스 개념 정의', '03 자원 효율화', '2.1 프로비저닝', '2026 로드맵', '목 차', 'Q&A', '감사합니다.'].map(page);
+    expect(suggestFromPages(pages, 'x.pdf').description).toBe('주요 내용: 통합 가시성 (Visibility) 개념 정의, 통합 인터페이스 개념 정의, 자원 효율화, 프로비저닝, 2026 로드맵');
+  });
+
   it('falls back to the file name when the PDF has no text', () => {
     expect(suggestFromPages([[], []], '1강_CMP_개요.pdf')).toEqual({ title: '1강 CMP 개요', description: '' });
   });
