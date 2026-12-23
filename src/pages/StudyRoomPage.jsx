@@ -9,7 +9,7 @@ import LearnerLogin from '../components/studyRoom/LearnerLogin.jsx';
 import UserPanel from '../components/studyRoom/UserPanel.jsx';
 
 function StudyRoom({ role: { isAdmin, userCode: routeCode } }) {
-  const { loading, error, needsLogin, lectures, lab, progress, me, names, learners, reload, logout } = useStudyRoom();
+  const { loading, error, needsLogin, lectures, lab, progress, me, names, learners, access, reload, logout } = useStudyRoom();
   // 수강생의 학습 기록은 주소가 아니라 로그인한 계정에 쌓인다.
   const userCode = isAdmin ? routeCode : me?.userCode;
   const role = useMemo(() => ({ isAdmin, userCode }), [isAdmin, userCode]);
@@ -80,6 +80,7 @@ function StudyRoom({ role: { isAdmin, userCode: routeCode } }) {
           lectures={lectures}
           progress={progress}
           learners={learners}
+          access={access}
           onOpen={(id) => setView({ name: 'lecture', id })}
           onNew={() => setView({ name: 'form' })}
         />

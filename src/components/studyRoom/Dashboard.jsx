@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { studyStore } from '../../hooks/useStudyRoom.js';
-import { summarize } from '../../utils/studyDashboard.js';
+import { courseRows, summarize } from '../../utils/studyDashboard.js';
 import { statusOf } from '../../utils/studyStore.js';
 
+const percentText = (value) => (value === null ? '-' : `${value}%`);
 const dayOf = (at) => (at ? new Date(at).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' }) : '기록 없음');
 
 function Table({ head, rows }) {
@@ -98,14 +99,21 @@ export default function Dashboard({ role, onOpen }) {
   if (!role.isAdmin) return <MyDashboard data={data} raw={data.raw} code={role.userCode} onOpen={onOpen} />;
   const { totals, learners, lectures, unanswered } = data;
   const nameOf = (code) => data.raw.names[code] || code;
+  const study = courseRows({ ...data.raw, courses: data.raw.courses || [], enrollments: data.raw.enrollments || [] });
 
   return (
     <>
-      <Stats items={[['수강생', `${totals.learners}명`], ['강의', `${totals.lectures}개`], ['평균 진도', `${totals.percent}%`], ['답변 안 한 글', `${totals.unanswered}건`]]} />
+      <Stats items={[['수강생', `${totals.learners}명`], ['강의', `${totals.lectures}개`], ['평균 진도', percentText(totals.percent)], ['승인 대기', `${study.pending}건`], ['답변 안 한 글', `${totals.unanswered}건`]]} />
+
+      <h2>과정별</h2>
+      {study.courses.length === 0 ? <p className="study-card">아직 과정이 없습니다.</p> : (
+        <Table head={['과정', '수강 인원', '완료 인원']}
+          rows={study.courses.map((c) => [c.id, c.name, `${c.members}명`, `${c.completed}명`])} />
+      )}
 
       <h2>수강생별</h2>
       <Table head={['수강생', '완료', '평균 진도', '최근 학습', '질문·메모']}
-        rows={learners.map((r) => [r.code, nameOf(r.code), `${r.done} / ${totals.lectures}`, `${r.percent}%`, dayOf(r.lastAt), r.posts])} />
+        rows={learners.map((r) => [r.code, nameOf(r.code), r.lectures ? `${r.done} / ${r.lectures}` : '-', percentText(r.percent), dayOf(r.lastAt), r.posts])} />
 
       <h2>강의별</h2>
       {lectures.length === 0 ? <p className="study-card">아직 강의가 없습니다.</p> : (
@@ -113,8 +121,8 @@ export default function Dashboard({ role, onOpen }) {
           rows={lectures.map((l) => [
             l.id,
             <button type="button" className="study-link" onClick={() => onOpen(l.id)}>{l.title}</button>,
-            `${l.done} / ${totals.learners}`,
-            `${l.percent}%`,
+            l.learners ? `${l.done} / ${l.learners}` : '-',
+            percentText(l.percent),
             l.posts,
           ])} />
       )}

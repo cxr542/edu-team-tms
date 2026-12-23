@@ -1,10 +1,32 @@
 /** 관리자 현황 탭의 계산. 진도는 완료면 100%, 아니면 본 쪽수의 비율이다. */
+import { courseProgress, koreaDay } from './studyCourses.js';
 import { STUDY_ADMIN_CODE } from './studyRoomAccess.js';
 
 const ratio = (p, pages) => (p?.done ? 1 : Math.min(1, (p?.seen?.length || 0) / pages));
 const percentOf = (ratios) => (ratios.length ? Math.round((ratios.reduce((a, b) => a + b, 0) / ratios.length) * 100) : 0);
 
-export function summarize({ learners, lectures, progress, posts }) {
+/** 과정별 수강·완료 인원과 승인 대기 건수. 중지한 계정은 세지 않는다. */
+export function courseRows({ courses, enrollments, lectures, progress, learners }) {
+  const active = enrollments.filter((e) => learners.includes(e.userCode));
+  const today = koreaDay(Date.now());
+  return {
+    pending: active.filter((e) => e.status === 'requested').length,
+    courses: courses.map((c) => {
+      const members = active.filter((e) => e.courseId === c.id && e.status === 'approved');
+      return {
+        id: c.id,
+        name: c.name,
+        members: members.length,
+        completed: members.filter((e) => courseProgress(c, progress, e.userCode, lectures, today).complete).length,
+      };
+    }),
+  };
+}
+
+/** access(수강생별 볼 수 있는 강의)를 주면 그 범위로만 센다. 셀 것이 없으면 percent 는 null 이다. */
+export function summarize({ learners, lectures, progress, posts, access }) {
+  const visibleTo = (code) => (access ? lectures.filter((l) => (access[code] || []).includes(l.id)) : lectures);
+  const average = (ratios) => (access && ratios.length === 0 ? null : percentOf(ratios));
   const of = (lectureId, code) => progress[`${lectureId}:${code}`];
   const answered = new Set(posts.filter((p) => p.parentId && p.userCode === STUDY_ADMIN_CODE).map((p) => p.parentId));
   const unanswered = posts
@@ -25,29 +47,35 @@ export function summarize({ learners, lectures, progress, posts }) {
   const next = resume ? { id: resume.id, title: resume.title } : null;
 
   const byLearner = learners.map((code) => {
-    const rows = lectures.map((l) => of(l.id, code));
+    const mine = visibleTo(code);
+    const rows = mine.map((l) => of(l.id, code));
     return {
       code,
+      ...(access ? { lectures: mine.length } : {}),
       done: rows.filter((p) => p?.done).length,
-      percent: percentOf(lectures.map((l) => ratio(of(l.id, code), l.pages))),
+      percent: average(mine.map((l) => ratio(of(l.id, code), l.pages))),
       lastAt: Math.max(0, ...rows.map((p) => p?.updatedAt || 0)) || null,
       posts: posts.filter((p) => p.userCode === code).length,
     };
   });
 
-  const byLecture = lectures.map((l) => ({
-    id: l.id,
-    title: l.title,
-    done: learners.filter((code) => of(l.id, code)?.done).length,
-    percent: percentOf(learners.map((code) => ratio(of(l.id, code), l.pages))),
-    posts: posts.filter((p) => p.lectureId === l.id && learners.includes(p.userCode)).length,
-  }));
+  const byLecture = lectures.map((l) => {
+    const members = learners.filter((code) => visibleTo(code).includes(l));
+    return {
+      id: l.id,
+      title: l.title,
+      ...(access ? { learners: members.length } : {}),
+      done: members.filter((code) => of(l.id, code)?.done).length,
+      percent: average(members.map((code) => ratio(of(l.id, code), l.pages))),
+      posts: posts.filter((p) => p.lectureId === l.id && learners.includes(p.userCode)).length,
+    };
+  });
 
   return {
     totals: {
       learners: learners.length,
       lectures: lectures.length,
-      percent: percentOf(byLearner.map((r) => r.percent / 100)),
+      percent: average(byLearner.filter((r) => r.percent !== null).map((r) => r.percent / 100)),
       unanswered: unanswered.length,
     },
     learners: byLearner,
