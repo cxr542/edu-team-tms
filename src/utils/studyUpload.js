@@ -39,8 +39,14 @@ function heading(items) {
   return lines.filter((line) => line.size >= max * 0.95).slice(0, 2).map((line) => line.text).join(' ').slice(0, 80);
 }
 
+// 내용을 알려 주지 않는 쪽 제목.
+const SKIP = /^(contents|tableofcontents|index|agenda|목차|q&a|thankyou|감사합니다)[.!]?$/i;
+// 「1.」「2.1」「03」「1 1.」 같은 앞 번호. 「2026 로드맵」처럼 뜻이 있는 수는 남긴다.
+const NUMBERING = /^(?:\d{1,2}\s+)*(?:\d{1,2}(?:\.\d{1,2})+\.?|\d{1,2}[.)]|0\d)\s*/;
+
 export function suggestFromPages(pages, fileName) {
   const title = heading(pages[0] || []) || fileName.replace(/\.pdf$/i, '').replace(/_+/g, ' ').trim();
-  const topics = [...new Set(pages.slice(1).map(heading))].filter((t) => t && t !== title).slice(0, 5);
+  const headings = pages.slice(1).map((items) => heading(items).replace(NUMBERING, '').trim());
+  const topics = [...new Set(headings)].filter((t) => t && t !== title && !SKIP.test(t.replace(/\s/g, ''))).slice(0, 5);
   return { title, description: topics.length ? `주요 내용: ${topics.join(', ')}` : '' };
 }
