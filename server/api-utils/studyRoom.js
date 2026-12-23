@@ -8,6 +8,7 @@
 import { randomUUID } from 'node:crypto';
 import { TEAM_KPI_MEMBERS } from '../../src/constants/kpiMembers.js';
 import { createStudyStore } from '../../src/utils/studyStore.js';
+import { lectureFileIds, STUDY_LANGS } from '../../src/utils/studyLangs.js';
 import { STUDY_ADMIN_CODE } from '../../src/utils/studyRoomAccess.js';
 import { checkLoginAllowed, clientIp, recordLoginResult } from './adminLoginThrottle.js';
 import { canUseAdminWrite } from './adminWriteGuard.js';
@@ -106,26 +107,46 @@ function checkFileInfo({ kind, name, size }) {
 async function fileRef(backend, value, kind) {
   if (value === undefined || value === null) return value;
   const row = typeof value.storedId === 'string' ? await backend.get('files', value.storedId) : null;
-  const used = (await backend.getAll('lectures')).some((l) => [l.slidesId, l.videoId, l.pptxId].includes(row?.id));
+  const used = (await backend.getAll('lectures')).some((l) => lectureFileIds(l).includes(row?.id));
   if (!row || row.kind !== kind || used) throw new Error('파일을 다시 올려 주세요.');
   return { storedId: row.id, name: row.name };
 }
 
-async function lectureInput(backend, args) {
-  const slides = await fileRef(backend, args.slides, 'slides');
-  if (slides && !(Number.isInteger(args.pages) && args.pages > 0 && args.pages <= MAX_PAGES)) {
+const checkPages = (slides, pages) => {
+  if (slides && !(Number.isInteger(pages) && pages > 0 && pages <= MAX_PAGES)) {
     throw new Error('슬라이드 쪽수를 확인할 수 없습니다.');
   }
+};
+
+async function fileSet(backend, args) {
+  const slides = await fileRef(backend, args.slides, 'slides');
+  checkPages(slides, args.pages);
   return {
-    id: args.id || undefined,
-    title: args.title,
-    description: args.description,
-    syntheticVoice: args.syntheticVoice,
     pages: args.pages,
     slides: slides || undefined,
     video: await fileRef(backend, args.video, 'video'),
     pptx: await fileRef(backend, args.pptx, 'pptx'),
   };
+}
+
+async function lectureInput(backend, args) {
+  const langs = {};
+  for (const { code } of STUDY_LANGS) {
+    const next = args.langs?.[code];
+    if (next !== undefined) langs[code] = next === null ? null : await fileSet(backend, next);
+  }
+  const input = {
+    id: args.id || undefined,
+    title: args.title,
+    description: args.description,
+    syntheticVoice: args.syntheticVoice,
+    ...(await fileSet(backend, args)),
+    langs,
+  };
+  // 한 파일을 여러 칸에 넣으면 한쪽을 지울 때 다른 쪽도 사라진다.
+  const ids = [input, ...Object.values(langs)].flatMap((set) => [set?.slides, set?.video, set?.pptx]).filter(Boolean).map((f) => f.storedId);
+  if (new Set(ids).size !== ids.length) throw new Error('파일을 다시 올려 주세요.');
+  return input;
 }
 
 function labInput(args) {

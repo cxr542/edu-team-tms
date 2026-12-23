@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { studyStore } from '../../hooks/useStudyRoom.js';
+import { STUDY_LANGS } from '../../utils/studyLangs.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
 import PostList from './PostList.jsx';
 import SlideViewer from './SlideViewer.jsx';
@@ -37,9 +38,12 @@ export default function LectureDetail({ role, lecture, progress, onBack, onEdit,
   const [page, setPage] = useState(() => Math.min(progress?.seen.at(-1) || 1, lecture.pages));
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState('');
-  const slides = useStoredFile(lecture.slidesId, setError);
-  const video = useStoredFile(lecture.videoId, setError);
-  const pptx = useStoredFile(lecture.pptxId, setError);
+  const [lang, setLang] = useState('ko');
+  const langs = STUDY_LANGS.filter(({ code }) => lecture.langs?.[code]);
+  const set = lecture.langs?.[lang] || lecture;
+  const slides = useStoredFile(set.slidesId, setError);
+  const video = useStoredFile(set.videoId, setError);
+  const pptx = useStoredFile(set.pptxId, setError);
 
   const save = useCallback(
     async (work) => {
@@ -84,11 +88,18 @@ export default function LectureDetail({ role, lecture, progress, onBack, onEdit,
       {error && <p className="study-error" role="alert">{error}</p>}
       <div className="study-cols">
         <div>
+          {langs.length > 0 && (
+            <div className="study-tabs" role="group" aria-label="자료 언어">
+              {[{ code: 'ko', native: '한국어' }, ...langs].map(({ code, native }) => (
+                <button type="button" key={code} lang={code} aria-pressed={lang === code} onClick={() => { setError(''); setLang(code); }}>{native}</button>
+              ))}
+            </div>
+          )}
           <div className="study-tabs" role="group" aria-label="자료 종류">
             <button type="button" aria-pressed={tab === 'slides'} onClick={() => setTab('slides')}>슬라이드</button>
-            {lecture.videoId && <button type="button" aria-pressed={tab === 'video'} onClick={() => setTab('video')}>영상</button>}
+            {set.videoId && <button type="button" aria-pressed={tab === 'video'} onClick={() => setTab('video')}>영상</button>}
           </div>
-          {tab === 'video' && lecture.videoId ? (
+          {tab === 'video' && set.videoId ? (
             <>
               {video && <video className="study-video" src={video.url} controls />}
               {lecture.syntheticVoice && <p className="study-hint">AI 합성 음성입니다.</p>}
@@ -98,7 +109,7 @@ export default function LectureDetail({ role, lecture, progress, onBack, onEdit,
           )}
           {pptx && (
             <p>
-              <a href={pptx.url} download={lecture.pptxName}>원본 받기</a>
+              <a href={pptx.url} download={set.pptxName}>원본 받기</a>
             </p>
           )}
         </div>

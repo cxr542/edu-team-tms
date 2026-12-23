@@ -2,6 +2,8 @@
  * 학습실의 저장 규칙. 저장 방식은 backend 로 주입받는다(서버의 Supabase).
  * backend: get(store, key), getAll(store), batch([{ type, store, key, value }]) — batch 는 순서대로 실행하며, 트랜잭션이 아닐 수 있다.
  */
+import { lectureFileIds, STUDY_LANGS } from './studyLangs.js';
+
 const DENIED = '권한이 없습니다.';
 
 export function statusOf(progress, pages) {
@@ -67,11 +69,35 @@ export function createStudyStore(backend, { now = () => Date.now(), newId = () =
       return id;
     };
 
+    const pages = input.slides ? input.pages : before.pages;
+    // 언어별 자료. 진도를 함께 쓰므로 번역본 PDF의 쪽수는 한국어본과 같아야 한다.
+    const langs = {};
+    for (const { code, name } of STUDY_LANGS) {
+      const old = before?.langs?.[code];
+      const next = input.langs?.[code];
+      if (next === null) {
+        if (old) obsolete.push(...lectureFileIds(old).map((f) => del('files', f)));
+        continue;
+      }
+      if (!old && !next) continue;
+      if (!old && !next.slides) throw new Error(`${name} 자료에는 슬라이드 PDF가 필요합니다.`);
+      const count = next?.slides ? next.pages : before.pages;
+      if (count !== pages) throw new Error(`${name} PDF의 쪽수(${count}쪽)가 한국어본(${pages}쪽)과 다릅니다. 같은 쪽수의 PDF를 올리거나 ${name} 자료를 삭제해 주세요.`);
+      const pptx = next?.pptx;
+      langs[code] = {
+        slidesId: replaceFile(next?.slides || undefined, old?.slidesId),
+        videoId: replaceFile(next?.video, old?.videoId),
+        pptxId: replaceFile(pptx, old?.pptxId),
+        pptxName: pptx === undefined ? old?.pptxName || '' : pptx?.name || '',
+      };
+    }
+
     const row = {
       id: before?.id || newId(),
+      langs,
       title,
       description: String(input.description || '').trim(),
-      pages: input.slides ? input.pages : before.pages,
+      pages,
       slidesId: replaceFile(input.slides || undefined, before?.slidesId),
       videoId: replaceFile(input.video, before?.videoId),
       pptxId: replaceFile(input.pptx, before?.pptxId),
@@ -95,7 +121,7 @@ export function createStudyStore(backend, { now = () => Date.now(), newId = () =
     const row = await backend.get('lectures', id);
     if (!row) return;
     // 파일을 먼저 지운다. 저장소 삭제가 실패하면 강의가 남아 다시 삭제할 수 있다.
-    const ops = [row.slidesId, row.videoId, row.pptxId].filter(Boolean).map((f) => del('files', f));
+    const ops = lectureFileIds(row).map((f) => del('files', f));
     ops.push(del('lectures', id));
     for (const store of ['progress', 'posts']) {
       (await of(store, id)).forEach((r) => ops.push(del(store, r.id)));

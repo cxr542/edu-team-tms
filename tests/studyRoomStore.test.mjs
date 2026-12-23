@@ -151,3 +151,34 @@ describe('lab edit', () => {
     await expect(store.editLab(member, id, { title: 'x' })).rejects.toThrow('권한이 없습니다.');
   });
 });
+
+describe('study store language versions', () => {
+  const fileCount = async (backend) => (await backend.getAll('files')).length;
+  const save = (store, id, extra) => store.saveLecture(admin, { id, title: '개요', ...extra });
+
+  it('keeps the files of each language beside the Korean ones and can remove one language', async () => {
+    const { backend, store, lecture } = setup();
+    const id = await lecture({ langs: { en: { slides: pdf(), pages: 12 } } });
+    expect(Object.keys((await backend.get('lectures', id)).langs)).toEqual(['en']);
+    await save(store, id, { langs: { ja: { slides: pdf(), pages: 12 } } });
+    expect(Object.keys((await backend.get('lectures', id)).langs)).toEqual(['en', 'ja']);
+    await save(store, id, { langs: { en: null } });
+    expect(Object.keys((await backend.get('lectures', id)).langs)).toEqual(['ja']);
+    expect(await fileCount(backend)).toBe(2);
+    await store.deleteLecture(admin, id);
+    expect(await fileCount(backend)).toBe(0);
+  });
+
+  it('requires a PDF for a new language with the same page count as Korean', async () => {
+    const { lecture } = setup();
+    await expect(lecture({ langs: { en: { video: pdf() } } })).rejects.toThrow('영어 자료에는 슬라이드 PDF가 필요합니다.');
+    await expect(lecture({ langs: { zh: { slides: pdf(), pages: 11 } } })).rejects.toThrow('중국어 PDF의 쪽수(11쪽)가 한국어본(12쪽)과 다릅니다.');
+  });
+
+  it('refuses a new Korean page count while a translation would no longer match', async () => {
+    const { store, lecture } = setup();
+    const id = await lecture({ langs: { en: { slides: pdf(), pages: 12 } } });
+    await expect(save(store, id, { slides: pdf(), pages: 13 })).rejects.toThrow('영어 PDF');
+    await save(store, id, { slides: pdf(), pages: 13, langs: { en: null } });
+  });
+});

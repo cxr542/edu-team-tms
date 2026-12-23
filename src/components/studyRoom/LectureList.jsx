@@ -1,5 +1,6 @@
 import React from 'react';
 import { TEAM_KPI_MEMBERS } from '../../constants/kpiMembers.js';
+import { STUDY_LANGS } from '../../utils/studyLangs.js';
 import { statusOf } from '../../utils/studyStore.js';
 
 export default function LectureList({ role, lectures, progress, onOpen, onNew }) {
@@ -45,7 +46,7 @@ export default function LectureList({ role, lectures, progress, onOpen, onNew })
                   <td>
                     <button type="button" className="study-link" onClick={() => onOpen(l.id)}>{l.title}</button>
                   </td>
-                  <td>{l.pages}쪽{l.videoId ? ' · 영상' : ''}</td>
+                  <td>{l.pages}쪽{l.videoId ? ' · 영상' : ''}{STUDY_LANGS.filter((x) => l.langs?.[x.code]).map((x) => ` · ${x.name}`)}</td>
                   {TEAM_KPI_MEMBERS.map((m) => (
                     <td key={m.code}>{statusOf(progress[`${l.id}:${m.code}`], l.pages)}</td>
                   ))}

@@ -28,6 +28,10 @@ ul.study-card { list-style: none; margin: 0; }
 .study-drop input[type="file"] { max-width: 100%; font: inherit; font-weight: 400; cursor: pointer; }
 .study-drop:hover .study-drop__zone, .study-drop.is-over .study-drop__zone { background: color-mix(in srgb, var(--primary) 12%, transparent); }
 .study-drop.is-over .study-drop__zone, .study-drop.has-file .study-drop__zone { border-style: solid; }
+.study-lang { border: 1px solid var(--border-color); border-radius: 8px; padding: 0.6rem 0.75rem; }
+.study-lang summary { font-weight: 600; cursor: pointer; }
+.study-lang summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.study-lang[open] { display: flex; flex-direction: column; gap: 0.9rem; }
 .study-hint { font-weight: 400; font-size: 0.85rem; color: var(--text-secondary); }
 .study-error { color: var(--color-danger); }
 .study-dialog { margin: auto; border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.25rem; max-width: 26rem; display: none; flex-direction: column; gap: 0.75rem; }
