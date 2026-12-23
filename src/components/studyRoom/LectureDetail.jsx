@@ -53,11 +53,9 @@ export default function LectureDetail({ role, lecture, progress, names, onBack, 
         await onChanged();
       } catch (err) {
         setError(err.message);
-        // 보는 중에 과정에서 빠졌을 수 있다. 다시 읽어 볼 수 없는 강의면 과정 목록으로 돌아간다.
-        if (!role.isAdmin) await onChanged();
       }
     },
-    [onChanged, role.isAdmin]
+    [onChanged]
   );
 
   useEffect(() => {

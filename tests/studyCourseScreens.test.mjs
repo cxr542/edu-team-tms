@@ -5,6 +5,8 @@ import CourseForm from '../src/components/studyRoom/CourseForm.jsx';
 import CoursePanel from '../src/components/studyRoom/CoursePanel.jsx';
 import CourseRoster from '../src/components/studyRoom/CourseRoster.jsx';
 import MyCourses from '../src/components/studyRoom/MyCourses.jsx';
+import { MyDashboard } from '../src/components/studyRoom/Dashboard.jsx';
+import { summarize } from '../src/utils/studyDashboard.js';
 
 const render = (type, props) => renderToStaticMarkup(React.createElement(type, props));
 const noop = () => {};
@@ -61,7 +63,7 @@ describe('course roster', () => {
 
 describe('my courses for a learner', () => {
   const mine = { ...course, dueDate: '2027-01-15' };
-  const open = (id, name, extra) => ({ id, name, description: '', dueDate: '', capacity: 10, remaining: 4, full: false, status: null, ...extra });
+  const open = (id, name, extra) => ({ id, name, description: '', dueDate: '', capacity: 10, remaining: 4, full: false, status: null, accepting: true, ...extra });
   const props = {
     courses: [mine], lectures, userCode: 'A', today: '2027-01-16', progress: { 'y:A': { done: true, seen: [] } },
     openCourses: [
@@ -93,5 +95,21 @@ describe('my courses for a learner', () => {
 
   it('says when there is nothing yet', () => {
     expect(render(MyCourses, { ...props, courses: [], openCourses: [] })).toContain('아직 수강 중인 과정이 없습니다.');
+  });
+});
+
+describe('learner screens after review', () => {
+  it('shows a dash, not null%, for a learner with no course', () => {
+    const data = summarize({ learners: ['A'], lectures: [], progress: {}, posts: [], access: {} });
+    const html = render(MyDashboard, { data, raw: { lectures: [], progress: {} }, code: 'A', onOpen: noop });
+    expect(html).not.toContain('null');
+    expect(html).toContain('<dd>-</dd>');
+  });
+
+  it('offers no reapply button once the course stops taking requests', () => {
+    const openCourses = [{ id: 'o', name: '마감', description: '', dueDate: '', capacity: null, remaining: null, full: false, status: 'rejected', accepting: false }];
+    const html = render(MyCourses, { courses: [], openCourses, lectures: [], progress: {}, userCode: 'A', today: '2027-01-01', onOpen: noop, onRequest: noop, onCancel: noop });
+    expect(html).toContain('반려되었습니다.');
+    expect(html).not.toContain('<button');
   });
 });

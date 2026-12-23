@@ -17,7 +17,8 @@ const one = async (client, table, id) => unwrap(await client.from(table).select(
 const put = async (client, table, data) => unwrap(await client.from(table).upsert([{ id: data.id, data }]));
 const drop = async (client, table, id) => unwrap(await client.from(table).delete().eq('id', id));
 
-// 정원 확인처럼 읽고 고쳐 쓰는 작업이 겹치지 않게 한 번에 하나씩 처리한다.
+// 같은 인스턴스 안에서는 한 번에 하나씩 처리한다. 서버 인스턴스가 여럿이면 이것만으로는 부족해서,
+// 승인·배정은 쓴 뒤에 정원을 다시 세고, 신청은 먼저 있는 기록을 덮어쓰지 않게 쓴다.
 let tail = Promise.resolve();
 const serial = (fn) => (...args) => {
   const run = tail.then(() => fn(...args));
@@ -93,6 +94,17 @@ async function ensureSeat(client, course, activeCodes) {
   }
 }
 
+/** 승인·배정. 다른 인스턴스가 동시에 쓴 경우를 위해 쓴 뒤에 다시 세고, 넘었으면 되돌린다. */
+async function approve(client, course, userCode, activeCodes, before) {
+  await ensureSeat(client, course, activeCodes);
+  await write(client, course.id, userCode, 'approved');
+  if (course.capacity !== null && (await takenSeats(client, course.id, activeCodes)) > course.capacity) {
+    if (before) await put(client, ENROLLMENTS, before);
+    else await drop(client, ENROLLMENTS, rowId(course.id, userCode));
+    throw new Error('정원이 찼습니다.');
+  }
+}
+
 function ensureActive(userCode, activeCodes) {
   if (!activeCodes.includes(userCode)) throw new Error('사용 중인 계정이 아닙니다.');
 }
@@ -109,17 +121,16 @@ async function pendingRow(client, courseId, userCode) {
 export const assignCourse = serial(async (client, courseId, userCode, activeCodes) => {
   const course = await findCourse(client, courseId);
   ensureActive(userCode, activeCodes);
-  if ((await findRow(client, course.id, userCode))?.status === 'approved') return;
-  await ensureSeat(client, course, activeCodes);
-  await write(client, course.id, userCode, 'approved');
+  const before = await findRow(client, course.id, userCode);
+  if (before?.status === 'approved') return;
+  await approve(client, course, userCode, activeCodes, before);
 });
 
 export const approveRequest = serial(async (client, courseId, userCode, activeCodes) => {
   const course = await findCourse(client, courseId);
-  await pendingRow(client, course.id, userCode);
+  const before = await pendingRow(client, course.id, userCode);
   ensureActive(userCode, activeCodes);
-  await ensureSeat(client, course, activeCodes);
-  await write(client, course.id, userCode, 'approved');
+  await approve(client, course, userCode, activeCodes, before);
 });
 
 export const rejectRequest = serial(async (client, courseId, userCode) => {
@@ -136,7 +147,17 @@ export const requestCourse = serial(async (client, courseId, userCode, activeCod
   if (course.kind !== 'open' || !course.accepting) throw new Error('지금은 신청할 수 없는 과정입니다.');
   ensureActive(userCode, activeCodes);
   await ensureSeat(client, course, activeCodes);
-  await write(client, course.id, userCode, 'requested', now);
+  const id = rowId(course.id, userCode);
+  const data = { id, courseId: course.id, userCode, status: 'requested', at: now };
+  // 읽은 뒤에 관리자가 배정했을 수 있다. 새 신청은 insert, 재신청은 「반려」인 행만 고친다.
+  if (row) {
+    const changed = unwrap(await client.from(ENROLLMENTS).update({ data }).eq('id', id).eq('data->>status', 'rejected').select('id'));
+    if (!changed?.length) throw new Error('이미 신청한 과정입니다.');
+  } else {
+    const { error } = await client.from(ENROLLMENTS).insert([{ id, data }]);
+    if (error?.code === '23505') throw new Error('이미 신청한 과정입니다.');
+    unwrap({ error });
+  }
 });
 
 export const cancelRequest = serial(async (client, courseId, userCode) => {

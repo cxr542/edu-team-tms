@@ -51,11 +51,11 @@ function Posts({ items, empty, action, onOpen, children }) {
 }
 
 /** 수강생 본인의 현황. */
-function MyDashboard({ data, raw, code, onOpen }) {
+export function MyDashboard({ data, raw, code, onOpen }) {
   const { totals, learners: [me], unanswered, replies, next } = data;
   return (
     <>
-      <Stats items={[['완료한 강의', `${me.done} / ${totals.lectures}`], ['내 진도', `${me.percent}%`], ['최근 학습', dayOf(me.lastAt)], ['답변 기다리는 글', `${unanswered.length}건`]]} />
+      <Stats items={[['완료한 강의', `${me.done} / ${totals.lectures}`], ['내 진도', percentText(me.percent)], ['최근 학습', dayOf(me.lastAt)], ['답변 기다리는 글', `${unanswered.length}건`]]} />
       {next && (
         <div className="study-actions">
           <button type="button" className="study-btn" onClick={() => onOpen(next.id)}>이어서 학습: {next.title}</button>

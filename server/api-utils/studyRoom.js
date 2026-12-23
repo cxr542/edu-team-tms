@@ -211,7 +211,7 @@ const myLectureIds = async (client, role) => new Set((await coursesFor(client, r
 /** 내 과정의 강의가 아니면 거부한다. 관리자는 모두 볼 수 있다. */
 async function requireLecture(client, role, lectureId) {
   if (role.isAdmin) return;
-  if (!(await myLectureIds(client, role)).has(lectureId)) throw new Refused(403, DENIED);
+  if (!(await myLectureIds(client, role)).has(lectureId)) throw new Refused(403, DENIED, 'lecture-denied');
 }
 
 async function requirePost(client, backend, role, postId) {
@@ -236,7 +236,7 @@ async function learnerCourses(client, role, { courses, enrollments }) {
       const remaining = c.capacity === null ? null : Math.max(0, c.capacity - taken);
       return {
         id: c.id, name: c.name, description: c.description, dueDate: c.dueDate, capacity: c.capacity,
-        remaining, full: remaining === 0, status: mine.get(c.id) || null,
+        remaining, full: remaining === 0, status: mine.get(c.id) || null, accepting: c.accepting,
       };
     }),
   };
@@ -342,7 +342,7 @@ const ACTIONS = {
     if (!role.isAdmin) {
       const allowed = await myLectureIds(client, role);
       const mine = (await backend.getAll('lectures')).filter((l) => allowed.has(l.id)).flatMap(lectureFileIds);
-      if (!mine.includes(a.id)) throw new Refused(403, DENIED);
+      if (!mine.includes(a.id)) throw new Refused(403, DENIED, 'lecture-denied');
     }
     const row = a.id ? await backend.get('files', String(a.id)) : null;
     if (!row?.path) return null;

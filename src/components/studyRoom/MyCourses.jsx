@@ -68,11 +68,11 @@ export default function MyCourses({ courses, openCourses, lectures, progress, us
                   {c.description && <p className="study-hint">{c.description}</p>}
                   <p className="study-hint">
                     {c.dueDate ? `${dueText(c.dueDate)} · ` : ''}
-                    {c.status === 'requested' ? '승인 대기 중' : c.status === 'rejected' ? '반려되었습니다.' : c.full ? '정원이 찼습니다.' : c.remaining === null ? '정원 제한 없음' : `남은 자리 ${c.remaining}`}
+                    {c.status === 'requested' ? '승인 대기 중' : c.status === 'rejected' ? (c.accepting ? '반려되었습니다.' : '반려되었습니다. 지금은 신청을 받지 않습니다.') : c.full ? '정원이 찼습니다.' : c.remaining === null ? '정원 제한 없음' : `남은 자리 ${c.remaining}`}
                   </p>
                 </div>
                 {c.status === 'requested' ? button(c, '신청 취소', onCancel)
-                  : c.full ? null
+                  : c.full || !c.accepting ? null
                     : button(c, c.status === 'rejected' ? '다시 신청' : '수강 신청', onRequest)}
               </li>
             ))}

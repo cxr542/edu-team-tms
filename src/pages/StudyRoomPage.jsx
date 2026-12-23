@@ -25,6 +25,11 @@ function StudyRoom({ role: { isAdmin, userCode: routeCode } }) {
     toList();
     if (!isAdmin) reload();
   };
+  // 현황은 새로 읽지만 강의 목록은 처음 읽은 것일 수 있어, 그사이 생긴 강의가 열리게 다시 읽는다.
+  const openFromDashboard = async (id) => {
+    if (!lectures.some((l) => l.id === id)) await reload();
+    setView({ name: 'lecture', id });
+  };
   const changeRequest = (method) => async (courseId) => {
     try {
       await studyStore[method](courseId);
@@ -62,7 +67,7 @@ function StudyRoom({ role: { isAdmin, userCode: routeCode } }) {
       <div className="study-tabs" role="group" aria-label="학습실 구분">
         <button type="button" aria-pressed={view.name === 'dashboard'} onClick={() => setView({ name: 'dashboard' })}>{isAdmin ? '현황' : '내 현황'}</button>
         <button type="button" aria-pressed={!['lab', 'dashboard', 'users', 'courses'].includes(view.name)} onClick={openList}>{isAdmin ? '강의' : '과정'}</button>
-        {isAdmin && <button type="button" aria-pressed={view.name === 'courses'} onClick={() => setView({ name: 'courses' })}>과정</button>}
+        {isAdmin && <button type="button" aria-pressed={view.name === 'courses'} onClick={() => { setView({ name: 'courses' }); reload(); }}>과정</button>}
         <button type="button" aria-pressed={view.name === 'lab'} onClick={() => setView({ name: 'lab' })}>실험실</button>
         {isAdmin && <button type="button" aria-pressed={view.name === 'users'} onClick={() => setView({ name: 'users' })}>수강생</button>}
       </div>
@@ -73,7 +78,7 @@ function StudyRoom({ role: { isAdmin, userCode: routeCode } }) {
       ) : view.name === 'users' && role.isAdmin ? (
         <UserPanel onChanged={reload} />
       ) : view.name === 'dashboard' ? (
-        <Dashboard role={role} onOpen={(id) => setView({ name: 'lecture', id })} />
+        <Dashboard role={role} onOpen={openFromDashboard} />
       ) : view.name === 'form' && role.isAdmin ? (
         <LectureForm
           role={role}

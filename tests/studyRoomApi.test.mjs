@@ -470,3 +470,25 @@ describe('study room api course access', () => {
     expect((await admin('room')).data.courses.map((c) => c.lectureIds)).toEqual([[], [second_], [second_]]);
   });
 });
+
+describe('study room api refusals', () => {
+  it('marks a lecture refusal so the screen can reload, and nothing else', async () => {
+    const id = await lecture();
+    const [course] = (await admin('room')).data.courses;
+    const post = (await yhkim('addPost', { lectureId: id, body: '질문' })).data;
+    await admin('removeEnrollment', { courseId: course.id, userCode: 'A' });
+    for (const [action, args] of [['addPost', { lectureId: id, body: 'x' }], ['editPost', { id: post, body: 'x' }], ['fileUrl', { id: db.tables.study_files[0].id }]]) {
+      expect([action, (await yhkim(action, args)).code]).toEqual([action, 'lecture-denied']);
+    }
+    expect((await yhkim('sign', { kind: 'slides', name: 'a.pdf', size: 1 })).code).toBeUndefined();
+  });
+
+  it('tells a learner whether a rejected course still takes requests', async () => {
+    const id = await lecture();
+    const courseId = (await admin('saveCourse', { name: '신청 과정', lectureIds: [id], kind: 'open' })).data;
+    await yhkim('requestCourse', { courseId });
+    await admin('rejectRequest', { courseId, userCode: 'A' });
+    await admin('saveCourse', { id: courseId, name: '신청 과정', lectureIds: [id], kind: 'open', accepting: false });
+    expect((await yhkim('room')).data.openCourses.map((c) => [c.status, c.accepting])).toEqual([['rejected', false]]);
+  });
+});

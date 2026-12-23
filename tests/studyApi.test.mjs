@@ -106,3 +106,18 @@ describe('study api courses', () => {
     ]);
   });
 });
+
+describe('study api lecture refusal', () => {
+  it('notifies the screen once per refusal and stops after unsubscribing', async () => {
+    const denied = { json: async () => ({ ok: false, code: 'lecture-denied', message: '권한이 없습니다.' }) };
+    const api = createStudyApi(fakeFetch({ addPost: () => denied, room: () => reply(null) }).fetchFn);
+    let count = 0;
+    const off = api.onLectureDenied(() => (count += 1));
+    await expect(api.addPost({}, 'l', 'x')).rejects.toThrow('권한이 없습니다.');
+    await api.loadRoom();
+    expect(count).toBe(1);
+    off();
+    await expect(api.addPost({}, 'l', 'x')).rejects.toThrow();
+    expect(count).toBe(1);
+  });
+});

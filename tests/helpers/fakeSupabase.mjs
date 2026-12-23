@@ -23,7 +23,7 @@ export function makeFakeSupabase(seed = {}) {
       update: (p) => ((st.op = 'update'), (st.payload = p), q),
       delete: () => ((st.op = 'delete'), q),
       upsert: (p, o) => ((st.op = 'upsert'), (st.payload = p), (st.opts = o), q),
-      eq: (c, v) => (st.filters.push((r) => r[c] === v), q),
+      eq: (c, v) => (st.filters.push((r) => { const [a, b] = c.split('->>'); return (b ? r[a]?.[b] : r[a]) === v; }), q),
       in: (c, vs) => (st.filters.push((r) => vs.includes(r[c])), q),
       neq: (c, v) => (st.filters.push((r) => r[c] !== v), q),
       gte: (c, v) => (st.filters.push((r) => r[c] >= v), q),

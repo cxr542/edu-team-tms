@@ -121,3 +121,42 @@ describe('course storage', () => {
     expect([await listCourses(db), await listEnrollments(db), db.tables.study_progress.length]).toEqual([[], [], 1]);
   });
 });
+
+describe('course storage across server instances', () => {
+  const second = () => import('../server/api-utils/studyCourses.js?second');
+
+  it('never ends over capacity when two instances assign at once', async () => {
+    const other = await second();
+    const id = await add({ capacity: 1 });
+    await Promise.allSettled([assignCourse(db, id, 'A', ACTIVE), other.assignCourse(db, id, 'b', ACTIVE)]);
+    expect((await rows()).filter(([, status]) => status === 'approved').length).toBeLessThanOrEqual(1);
+  });
+
+  it('puts a pending request back when the approval finds no seat left', async () => {
+    const other = await second();
+    const id = await add({ capacity: 1 });
+    await requestCourse(db, id, 'b', ACTIVE, 1);
+    await Promise.allSettled([approveRequest(db, id, 'b', ACTIVE), other.assignCourse(db, id, 'A', ACTIVE)]);
+    const after = await rows();
+    expect(after.filter(([, status]) => status === 'approved').length).toBeLessThanOrEqual(1);
+    expect(after.find(([code]) => code === 'b')).toBeDefined();
+  });
+
+  it('does not let a request overwrite an assignment made at the same time', async () => {
+    const other = await second();
+    for (const first of ['request', 'assign']) {
+      for (const rejected of [false, true]) {
+        const id = await add();
+        if (rejected) {
+          await requestCourse(db, id, 'A', ACTIVE, 1);
+          await rejectRequest(db, id, 'A');
+        }
+        const calls = [() => requestCourse(db, id, 'A', ACTIVE, 2), () => other.assignCourse(db, id, 'A', ACTIVE)];
+        if (first === 'assign') calls.reverse();
+        await Promise.allSettled(calls.map((call) => call()));
+        const mine = (await listEnrollments(db)).find((e) => e.courseId === id);
+        expect([first, rejected, mine.status]).toEqual([first, rejected, 'approved']);
+      }
+    }
+  });
+});
