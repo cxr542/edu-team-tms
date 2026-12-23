@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useStudyRoom } from '../hooks/useStudyRoom.js';
+import CoursePanel from '../components/studyRoom/CoursePanel.jsx';
 import Dashboard from '../components/studyRoom/Dashboard.jsx';
 import LabPanel from '../components/studyRoom/LabPanel.jsx';
 import LectureDetail from '../components/studyRoom/LectureDetail.jsx';
@@ -9,7 +10,7 @@ import LearnerLogin from '../components/studyRoom/LearnerLogin.jsx';
 import UserPanel from '../components/studyRoom/UserPanel.jsx';
 
 function StudyRoom({ role: { isAdmin, userCode: routeCode } }) {
-  const { loading, error, needsLogin, lectures, lab, progress, me, names, learners, access, reload, logout } = useStudyRoom();
+  const { loading, error, needsLogin, lectures, lab, progress, me, names, learners, access, courses, enrollments, reload, logout } = useStudyRoom();
   // 수강생의 학습 기록은 주소가 아니라 로그인한 계정에 쌓인다.
   const userCode = isAdmin ? routeCode : me?.userCode;
   const role = useMemo(() => ({ isAdmin, userCode }), [isAdmin, userCode]);
@@ -46,12 +47,15 @@ function StudyRoom({ role: { isAdmin, userCode: routeCode } }) {
       )}
       <div className="study-tabs" role="group" aria-label="학습실 구분">
         <button type="button" aria-pressed={view.name === 'dashboard'} onClick={() => setView({ name: 'dashboard' })}>{isAdmin ? '현황' : '내 현황'}</button>
-        <button type="button" aria-pressed={!['lab', 'dashboard', 'users'].includes(view.name)} onClick={toList}>강의</button>
+        <button type="button" aria-pressed={!['lab', 'dashboard', 'users', 'courses'].includes(view.name)} onClick={toList}>강의</button>
+        {isAdmin && <button type="button" aria-pressed={view.name === 'courses'} onClick={() => setView({ name: 'courses' })}>과정</button>}
         <button type="button" aria-pressed={view.name === 'lab'} onClick={() => setView({ name: 'lab' })}>실험실</button>
         {isAdmin && <button type="button" aria-pressed={view.name === 'users'} onClick={() => setView({ name: 'users' })}>수강생</button>}
       </div>
       {view.name === 'lab' ? (
         <LabPanel role={role} items={lab} onChanged={reload} />
+      ) : view.name === 'courses' && role.isAdmin ? (
+        <CoursePanel courses={courses} enrollments={enrollments} lectures={lectures} learners={learners} names={names} progress={progress} onChanged={reload} />
       ) : view.name === 'users' && role.isAdmin ? (
         <UserPanel onChanged={reload} />
       ) : view.name === 'dashboard' ? (
