@@ -1,6 +1,7 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
+import StudyEntry from './pages/StudyEntry.jsx'
 import { isStudyOnlyPath } from './utils/studyEntry.js'
 import { initFontSizePreference } from './constants/fontSizePreference.js'
 import {
@@ -50,14 +51,10 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   })
 }
 
-const StudyOnlyPage = React.lazy(() => import('./pages/StudyOnlyPage.jsx'))
-
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     {isStudyOnlyPath(window.location.pathname) ? (
-      <React.Suspense fallback={<p>불러오는 중입니다.</p>}>
-        <StudyOnlyPage />
-      </React.Suspense>
+      <StudyEntry />
     ) : (
       <App />
     )}

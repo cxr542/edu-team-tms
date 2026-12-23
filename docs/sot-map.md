@@ -30,7 +30,7 @@
 | Journal J8 Supabase auto-upload | `docs/j8-journal-supabase-auto-upload-plan.md` ([[j8-journal-supabase-auto-upload-plan]]) | Blob 수동 유지 · Supabase debounce 자동 업로드 (자동 pull 비범위) |
 | Journal Supabase sync | `docs/journal-supabase-sync-plan.md` ([[journal-supabase-sync-plan]]) | 일지 Supabase 전환 원칙·단계 |
 | Operations backlog | `docs/operations-backlog.md` ([[operations-backlog]]) | 운영 후속 작업·일지 J-track 진행률 |
-| Study room (학습실) | `docs/superpowers/specs/2026-12-23-study-room-supabase-design.md`(저장), `docs/superpowers/specs/2026-12-23-study-room-design.md`(화면) | `module=study-room` · Supabase `study_` 테이블, `/api/study-room` · 시험 중(관리자·yhkim) |
+| Study room (학습실) | `docs/superpowers/specs/2026-12-23-study-room-supabase-design.md`(저장), `docs/superpowers/specs/2026-12-23-study-room-design.md`(화면), `docs/superpowers/specs/2026-12-23-study-room-accounts-design.md`(계정) | `module=study-room` · `/study`(학습실만) · Supabase `study_` 테이블(`study_users` 포함), `/api/study-room` · 시험 중 |
 | PPT Academizer | `docs/ppt-academizer-tms.md` ([[ppt-academizer-tms]]) | `module=academizer` · React UI + 사내 서버(Tailscale Funnel)/Render 롤백/local FastAPI (`PPT_ACADEMIZER_API_URL`) · Netlify deprecated · 로컬 fixture#1 스모크 완료 · Render/Vercel prod 게이트는 backlog 4c |
 | Obsidian / docs graph | `docs/obsidian-graph-poc.md` ([[obsidian-graph-poc]]) | Vault 열기 · `npm run docs:graph` |
 
