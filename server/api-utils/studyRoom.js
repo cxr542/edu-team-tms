@@ -2,19 +2,20 @@
  * 학습실 API. POST { action, args } 하나로 받는다. 저장 규칙은 화면과 같은 studyStore 를 쓰고,
  * 역할은 요청에서 서버가 정한다(본문의 role 은 쓰지 않는다).
  *
- * 시험 기간에는 /yhkim 수강생도 관리자 로그인 쿠키가 있어야 한다. 주소(Referer)만으로는
- * 누구나 흉내 낼 수 있어서다. 팀원에게 열기 전에는 구성원 로그인이 필요하다.
+ * 관리자는 관리자 로그인, 수강생(/yhkim)은 수강생 전용 비밀번호(studySession.js)로 확인한다.
+ * 주소(Referer)만으로는 누구나 흉내 낼 수 있어 둘 다 서명된 쿠키가 있어야 한다.
  */
 import { randomUUID } from 'node:crypto';
-import { TEAM_KPI_MEMBERS, TEAM_LEADER_MEMBER_CODE } from '../../src/constants/kpiMembers.js';
+import { TEAM_KPI_MEMBERS } from '../../src/constants/kpiMembers.js';
 import { createStudyStore } from '../../src/utils/studyStore.js';
 import { STUDY_ADMIN_CODE } from '../../src/utils/studyRoomAccess.js';
-import { hasValidAdminSession } from './adminSession.js';
+import { checkLoginAllowed, clientIp, recordLoginResult } from './adminLoginThrottle.js';
 import { canUseAdminWrite } from './adminWriteGuard.js';
 import { readJsonBody } from './announcementEngagement.js';
 import { isAllowedPublishOrigin } from './publishOrigin.js';
 import { isAdminRouteReferer } from './requestScope.js';
 import { createSupabaseStudyBackend, STUDY_BUCKET } from './studyBackend.js';
+import { createLearnerCookie, hasLearnerSession, isLearnerLoginConfigured, LEARNERS, verifyLearnerPassword } from './studySession.js';
 
 const MAX_BYTES = 50 * 1024 * 1024;
 const MAX_HTML = 1024 * 1024;
@@ -40,26 +41,52 @@ function json(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
-const fail = (res, status, message) => json(res, status, { ok: false, message });
+const fail = (res, status, message, code) => json(res, status, { ok: false, message, code });
 
 class Refused extends Error {
-  constructor(status, message) {
+  constructor(status, message, code) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
-function resolveRole(req) {
+/** 요청을 보낸 화면. 관리자 화면이거나 수강생 주소여야 한다. */
+function resolvePage(req) {
   const referer = String(req.headers?.referer || '');
   if (!isAllowedPublishOrigin(referer)) throw new Refused(403, DENIED);
-  const isAdminPage = isAdminRouteReferer(req);
-  const isLearnerPage = !isAdminPage && new URL(referer).pathname.split('/')[1] === 'yhkim';
-  if (!isAdminPage && !isLearnerPage) throw new Refused(403, DENIED);
-  const signedIn = isAdminPage ? canUseAdminWrite(req) : hasValidAdminSession(req);
-  if (!signedIn) throw new Refused(401, '관리자 화면(/admin)에서 로그인한 뒤 다시 열어 주세요.');
-  return isAdminPage
-    ? { isAdmin: true, userCode: STUDY_ADMIN_CODE }
-    : { isAdmin: false, userCode: TEAM_LEADER_MEMBER_CODE };
+  if (isAdminRouteReferer(req)) return { isAdmin: true };
+  const slug = new URL(referer).pathname.split('/')[1];
+  if (!Object.hasOwn(LEARNERS, slug)) throw new Refused(403, DENIED);
+  return { isAdmin: false, slug };
+}
+
+function resolveRole(req) {
+  const page = resolvePage(req);
+  if (page.isAdmin) {
+    if (!canUseAdminWrite(req)) throw new Refused(401, '관리자 화면(/admin)에서 로그인한 뒤 다시 열어 주세요.');
+    return { isAdmin: true, userCode: STUDY_ADMIN_CODE };
+  }
+  if (!hasLearnerSession(req, page.slug)) throw new Refused(401, '수강생 비밀번호로 로그인해 주세요.', 'learner-login');
+  return { isAdmin: false, userCode: LEARNERS[page.slug] };
+}
+
+async function learnerLogin(req, res, args) {
+  const page = resolvePage(req);
+  if (page.isAdmin) throw new Refused(403, DENIED);
+  if (!isLearnerLoginConfigured(page.slug)) throw new Refused(501, '수강생 비밀번호가 설정되지 않았습니다.');
+  // 관리자 로그인과 실패 횟수를 따로 센다. 수강생 로그인 성공이 관리자 쪽 횟수를 지우지 않게 한다.
+  const attempt = { headers: { 'x-forwarded-for': `study:${clientIp(req)}` } };
+  const gate = await checkLoginAllowed(attempt);
+  if (gate.blocked) {
+    res.setHeader('Retry-After', String(gate.retryAfterSec));
+    throw new Refused(429, `로그인 시도가 너무 많습니다. ${Math.ceil(gate.retryAfterSec / 60)}분 뒤 다시 시도해 주세요.`);
+  }
+  const ok = verifyLearnerPassword(page.slug, args.password);
+  await recordLoginResult(attempt, ok);
+  if (!ok) throw new Refused(401, '비밀번호가 올바르지 않습니다.', 'learner-login');
+  res.setHeader('Set-Cookie', createLearnerCookie(page.slug));
+  return json(res, 200, { ok: true, data: null });
 }
 
 function requireAdmin(role) {
@@ -169,14 +196,15 @@ export async function handleStudyRoom(req, res, client) {
   }
   if (!client) return fail(res, 501, '학습실 저장소가 설정되지 않았습니다.');
   try {
-    const role = resolveRole(req);
     const body = await readJsonBody(req);
     const action = body?.action;
+    if (action === 'login') return await learnerLogin(req, res, body.args || {});
+    const role = resolveRole(req);
     if (!Object.hasOwn(ACTIONS, action)) return fail(res, 400, '요청이 올바르지 않습니다.');
     const data = await ACTIONS[action]({ ...storeFor(client), client }, role, body.args || {});
     return json(res, 200, { ok: true, data: data ?? null });
   } catch (err) {
-    if (err instanceof Refused) return fail(res, err.status, err.message);
+    if (err instanceof Refused) return fail(res, err.status, err.message, err.code);
     // studyStore 와 위의 검사는 사용자에게 보일 문구를 Error 로 던진다. 그 밖의 오류 내용은 감춘다.
     if (err?.constructor === Error && !err.cause) return fail(res, err.message === DENIED ? 403 : 400, err.message);
     console.error('[study-room] failed:', err?.cause?.message || err?.message || err);

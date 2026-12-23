@@ -4,15 +4,17 @@ import LabPanel from '../components/studyRoom/LabPanel.jsx';
 import LectureDetail from '../components/studyRoom/LectureDetail.jsx';
 import LectureForm from '../components/studyRoom/LectureForm.jsx';
 import LectureList from '../components/studyRoom/LectureList.jsx';
+import LearnerLogin from '../components/studyRoom/LearnerLogin.jsx';
 
 function StudyRoom({ role: { isAdmin, userCode } }) {
   const role = useMemo(() => ({ isAdmin, userCode }), [isAdmin, userCode]);
-  const { loading, error, lectures, lab, progress, reload } = useStudyRoom();
+  const { loading, error, needsLogin, lectures, lab, progress, reload } = useStudyRoom();
   const [view, setView] = useState({ name: 'list' });
   const current = lectures.find((l) => l.id === view.id);
   const toList = () => setView({ name: 'list' });
 
   if (loading) return <p>불러오는 중입니다.</p>;
+  if (needsLogin) return <LearnerLogin onDone={reload} />;
 
   return (
     <>

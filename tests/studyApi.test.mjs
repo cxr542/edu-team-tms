@@ -56,5 +56,7 @@ describe('study api client', () => {
     expect((await createStudyApi(ok.fetchFn).getFile('f1')).blob).toBeInstanceOf(Blob);
     const no = fakeFetch({ room: () => ({ json: async () => ({ ok: false, message: '권한이 없습니다.' }) }) });
     await expect(createStudyApi(no.fetchFn).loadRoom()).rejects.toThrow('권한이 없습니다.');
+    const locked = fakeFetch({ room: () => ({ json: async () => ({ ok: false, code: 'learner-login', message: '로그인해 주세요.' }) }) });
+    await expect(createStudyApi(locked.fetchFn).loadRoom()).rejects.toMatchObject({ code: 'learner-login' });
   });
 });

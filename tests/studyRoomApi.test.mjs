@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createAdminSessionCookie } from '../server/api-utils/adminSession.js';
+import { resetLoginThrottleMemory } from '../server/api-utils/adminLoginThrottle.js';
 import { handleStudyRoom } from '../server/api-utils/studyRoom.js';
+import { createLearnerCookie } from '../server/api-utils/studySession.js';
 import { makeFakeStudySupabase } from './helpers/fakeStudySupabase.mjs';
 
 const ORIGIN = 'https://edu-team-tms-ten.vercel.app';
@@ -9,13 +11,16 @@ let db;
 beforeEach(() => {
   process.env.TMS_ADMIN_GATE_PASSWORD = randomUUID();
   process.env.TMS_ADMIN_SESSION_SECRET = randomUUID();
+  process.env.TMS_STUDY_PASSWORD_YHKIM = randomUUID();
+  resetLoginThrottleMemory();
   db = makeFakeStudySupabase();
 });
 
 const cookie = () => createAdminSessionCookie().split(';')[0];
 async function call(path, action, args = {}, { session = true, client = db, origin = ORIGIN } = {}) {
   const res = { headers: {}, setHeader(k, v) { this.headers[k] = v; }, end(b) { this.body = JSON.parse(b); } };
-  const headers = { referer: `${origin}${path}`, ...(session ? { cookie: cookie() } : {}) };
+  const own = path.startsWith('/yhkim') ? createLearnerCookie('yhkim').split(';')[0] : cookie();
+  const headers = { referer: `${origin}${path}`, ...(session ? { cookie: own } : {}) };
   await handleStudyRoom({ method: 'POST', headers, body: { action, args } }, res, client);
   return { status: res.statusCode, ...res.body };
 }
@@ -140,5 +145,46 @@ describe('study room api review fixes', () => {
     expect([item.html, item.hasHtml]).toEqual([undefined, true]);
     expect((await yhkim('labHtml', { id: labId })).data).toBe('<p>hi</p>');
     expect((await call('/wschoi', 'labHtml', { id: labId })).status).toBe(403);
+  });
+});
+
+describe('study room learner login', () => {
+  async function raw(path, action, args = {}, cookieValue) {
+    const res = { headers: {}, setHeader(k, v) { this.headers[k] = v; }, end(b) { this.body = JSON.parse(b); } };
+    const headers = { referer: `${ORIGIN}${path}`, ...(cookieValue ? { cookie: cookieValue } : {}) };
+    await handleStudyRoom({ method: 'POST', headers, body: { action, args } }, res, db);
+    return { status: res.statusCode, setCookie: res.headers['Set-Cookie'], ...res.body };
+  }
+  const login = (password, path = '/yhkim') => raw(path, 'login', { password });
+  const pair = (setCookie) => setCookie.split(';')[0];
+
+  it('does not accept the admin session on the learner page, or the reverse', async () => {
+    const asAdmin = await raw('/yhkim', 'room', {}, cookie());
+    expect([asAdmin.status, asAdmin.code]).toEqual([401, 'learner-login']);
+    const learner = pair((await login(process.env.TMS_STUDY_PASSWORD_YHKIM)).setCookie);
+    expect((await raw('/yhkim', 'room', {}, learner)).ok).toBe(true);
+    expect((await raw('/admin', 'room', {}, learner)).status).toBe(401);
+  });
+
+  it('issues an HttpOnly cookie only for the right password on the yhkim page', async () => {
+    const good = process.env.TMS_STUDY_PASSWORD_YHKIM;
+    expect((await login('wrong')).status).toBe(401);
+    expect((await login(process.env.TMS_ADMIN_GATE_PASSWORD)).status).toBe(401);
+    expect((await login(good, '/wschoi')).status).toBe(403);
+    const ok = await login(good);
+    expect(ok.setCookie).toMatch(/^tms-study-session=.+HttpOnly; SameSite=Lax/);
+  });
+
+  it('ends the session when the password changes', async () => {
+    const learner = pair((await login(process.env.TMS_STUDY_PASSWORD_YHKIM)).setCookie);
+    process.env.TMS_STUDY_PASSWORD_YHKIM = randomUUID();
+    expect((await raw('/yhkim', 'room', {}, learner)).status).toBe(401);
+  });
+
+  it('locks after five wrong passwords and says when none is configured', async () => {
+    for (let i = 0; i < 5; i += 1) await login('wrong');
+    expect((await login(process.env.TMS_STUDY_PASSWORD_YHKIM)).status).toBe(429);
+    delete process.env.TMS_STUDY_PASSWORD_YHKIM;
+    expect((await login('x')).status).toBe(501);
   });
 });

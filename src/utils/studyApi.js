@@ -19,7 +19,7 @@ export function createStudyApi(fetchFn) {
     } catch (cause) {
       throw new Error('서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.', { cause });
     }
-    if (!body.ok) throw new Error(body.message || '요청을 처리하지 못했습니다.');
+    if (!body.ok) throw Object.assign(new Error(body.message || '요청을 처리하지 못했습니다.'), { code: body.code });
     return body.data;
   }
 
@@ -61,6 +61,7 @@ export function createStudyApi(fetchFn) {
   }
 
   return {
+    login: (password) => call('login', { password }),
     loadRoom: () => call('room'),
     listPosts: (lectureId) => call('posts', { lectureId }),
     getLabHtml: (id) => call('labHtml', { id }),

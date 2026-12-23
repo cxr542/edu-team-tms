@@ -17,7 +17,7 @@
 .study-form { display: flex; flex-direction: column; gap: 0.9rem; max-width: 640px; }
 .study-form label, .study-field { display: flex; flex-direction: column; gap: 0.35rem; font-weight: 600; }
 .study-form label.study-check { flex-direction: row; align-items: center; font-weight: 400; }
-.study-room input[type="text"], .study-room input[type="url"], .study-room textarea { font: inherit; font-weight: 400; padding: 0.5rem 0.65rem; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-secondary); color: inherit; width: 100%; }
+.study-room input[type="text"], .study-room input[type="url"], .study-room input[type="password"], .study-room textarea { font: inherit; font-weight: 400; padding: 0.5rem 0.65rem; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-secondary); color: inherit; width: 100%; }
 .study-hint { font-weight: 400; font-size: 0.85rem; color: var(--text-secondary); }
 .study-error { color: var(--color-danger); }
 .study-dialog { margin: auto; border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.25rem; max-width: 26rem; display: none; flex-direction: column; gap: 0.75rem; }
