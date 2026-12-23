@@ -22,3 +22,17 @@ export async function readPdfPageCount(blob) {
   close();
   return pages;
 }
+
+/** 앞쪽 몇 쪽의 글자를 읽는다. 브라우저 안에서만 처리하고 밖으로 보내지 않는다. */
+export async function readPdfTextItems(blob, limit = 12) {
+  const { doc, close } = await openPdf(blob);
+  try {
+    const pages = [];
+    for (let n = 1; n <= Math.min(limit, doc.numPages); n += 1) {
+      pages.push((await (await doc.getPage(n)).getTextContent()).items);
+    }
+    return pages;
+  } finally {
+    close();
+  }
+}
