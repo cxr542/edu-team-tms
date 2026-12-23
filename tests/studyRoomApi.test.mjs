@@ -188,3 +188,16 @@ describe('study room learner login', () => {
     expect((await login('x')).status).toBe(501);
   });
 });
+
+describe('study room dashboard', () => {
+  it('gives the admin learners, progress with the study time and every post', async () => {
+    const id = await lecture();
+    await yhkim('markSeen', { lectureId: id, page: 1 });
+    await yhkim('addPost', { lectureId: id, body: '질문' });
+    const { data } = await admin('dashboard');
+    expect(data.learners).toEqual(['A']);
+    expect(data.progress[`${id}:A`].updatedAt).toBeGreaterThan(0);
+    expect(data.posts.map((p) => p.body)).toEqual(['질문']);
+    expect((await yhkim('dashboard')).status).toBe(403);
+  });
+});

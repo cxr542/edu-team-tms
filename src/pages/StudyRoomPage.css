@@ -12,6 +12,9 @@
 .study-room :is(button, a, input, textarea, iframe):focus-visible, .study-dialog button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .study-table-wrap { overflow-x: auto; }
 .study-table { width: 100%; border-collapse: collapse; background: var(--bg-secondary); }
+.study-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0.9rem; margin: 0 0 1.25rem; }
+.study-stats dd { margin: 0.25rem 0 0; font-size: 1.6rem; font-weight: 700; }
+ul.study-card { list-style: none; margin: 0; }
 .study-table th, .study-table td { text-align: left; padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--border-color); }
 .study-table th { color: var(--text-secondary); font-size: 0.85rem; }
 .study-form { display: flex; flex-direction: column; gap: 0.9rem; max-width: 640px; }

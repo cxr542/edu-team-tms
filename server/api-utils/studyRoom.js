@@ -143,6 +143,11 @@ const ACTIONS = {
     // 실험 HTML은 크기 때문에 목록에 싣지 않고 열 때 하나씩 내려준다(함수 응답 한도 약 4.5MB).
     return { lectures, lab: lab.map(({ html, ...item }) => ({ ...item, hasHtml: Boolean(html) })), progress };
   },
+  async dashboard({ store, backend }, role) {
+    requireAdmin(role);
+    const [lectures, rows, posts] = await Promise.all([store.listLectures(), backend.getAll('progress'), backend.getAll('posts')]);
+    return { learners: Object.values(LEARNERS), lectures, progress: Object.fromEntries(rows.map((p) => [p.id, p])), posts };
+  },
   posts: ({ store }, role, a) => store.listPosts(a.lectureId),
   labHtml: async ({ backend }, role, a) => (await backend.get('lab', String(a.id)))?.html || null,
   async fileUrl({ backend, client }, role, a) {

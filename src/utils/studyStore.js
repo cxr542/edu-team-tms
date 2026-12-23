@@ -111,13 +111,15 @@ export function createStudyStore(backend, { now = () => Date.now(), newId = () =
     const id = progressId(lectureId, role.userCode);
     const current = (await backend.get('progress', id)) || { id, lectureId, userCode: role.userCode, seen: [], done: false };
     const next = change(current, lecture);
-    if (next) await commit([put('progress', next)]);
+    // 현황 탭의 「최근 학습」에 쓴다.
+    if (next) await commit([put('progress', { ...next, updatedAt: now() })]);
   }
 
   const markSeen = (role, lectureId, page) =>
     updateProgress(role, lectureId, (p, lecture) => {
-      if (!Number.isInteger(page) || page < 1 || page > lecture.pages || p.seen.includes(page)) return null;
-      return { ...p, seen: [...p.seen, page].sort((a, b) => a - b) };
+      if (!Number.isInteger(page) || page < 1 || page > lecture.pages) return null;
+      // 다시 본 쪽도 학습 시각은 남긴다.
+      return { ...p, seen: [...new Set([...p.seen, page])].sort((a, b) => a - b) };
     });
 
   const setDone = (role, lectureId, done) => updateProgress(role, lectureId, (p) => ({ ...p, done: Boolean(done) }));
