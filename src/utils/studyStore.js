@@ -1,6 +1,6 @@
 /**
  * 학습실의 저장 규칙. 저장 방식은 backend 로 주입받는다(서버의 Supabase).
- * backend: get(store, key), getAll(store), batch([{ type, store, key, value }]) — batch 는 전부 성공하거나 전부 실패한다.
+ * backend: get(store, key), getAll(store), batch([{ type, store, key, value }]) — batch 는 순서대로 실행하며, 트랜잭션이 아닐 수 있다.
  */
 const DENIED = '권한이 없습니다.';
 
@@ -56,10 +56,11 @@ export function createStudyStore(backend, { now = () => Date.now(), newId = () =
     if (!before && !input.slides) throw new Error('슬라이드 PDF를 올려 주세요.');
 
     const ops = [];
+    const obsolete = []; // 새 상태를 저장한 뒤에 지운다. 중간에 실패해도 기존 파일이 남는다.
     // undefined: 그대로 둔다. null: 지운다. 파일: 바꾼다.
     const replaceFile = (file, oldId) => {
       if (file === undefined) return oldId || null;
-      if (oldId) ops.push(del('files', oldId));
+      if (oldId) obsolete.push(del('files', oldId));
       if (!file) return null;
       const id = file.storedId || newId(); // 서버에 먼저 올린 파일은 그 ID를 쓴다
       ops.push(put('files', { id, blob: file, name: file.name || '' }));
@@ -85,7 +86,7 @@ export function createStudyStore(backend, { now = () => Date.now(), newId = () =
         ops.push(put('progress', { ...p, seen: p.seen.filter((n) => n <= row.pages), done: false }));
       }
     }
-    await commit(ops);
+    await commit([...ops, ...obsolete]);
     return row.id;
   }
 

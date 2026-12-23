@@ -63,6 +63,7 @@ export function createStudyApi(fetchFn) {
   return {
     loadRoom: () => call('room'),
     listPosts: (lectureId) => call('posts', { lectureId }),
+    getLabHtml: (id) => call('labHtml', { id }),
     getFile,
     saveLecture: serial(saveLecture),
     deleteLecture: write('deleteLecture', (id) => ({ id })),

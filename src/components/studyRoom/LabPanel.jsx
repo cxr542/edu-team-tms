@@ -54,10 +54,20 @@ function LabForm({ role, item, onClose, onSaved }) {
 
 export default function LabPanel({ role, items, onChanged }) {
   const [form, setForm] = useState(null); // null | { item? }
-  const [openId, setOpenId] = useState(null);
+  const [opened, setOpened] = useState(null); // null | { id, html }
   const [removing, setRemoving] = useState(null);
   const [error, setError] = useState('');
+  const openId = opened?.id;
   const open = items.find((i) => i.id === openId);
+  const toggle = async (id) => {
+    if (openId === id) return setOpened(null);
+    try {
+      setOpened({ id, html: await studyStore.getLabHtml(id) });
+      setError('');
+    } catch (err) {
+      setError(err.message);
+    }
+  };
 
   if (form && role.isAdmin) return <LabForm role={role} item={form.item} onClose={() => setForm(null)} onSaved={onChanged} />;
 
@@ -79,7 +89,7 @@ export default function LabPanel({ role, items, onChanged }) {
                 <a href={item.url} target="_blank" rel="noopener noreferrer">새 탭에서 열기</a>
               ) : (
                 <button type="button" className="study-btn study-btn--ghost" aria-expanded={openId === item.id}
-                  onClick={() => setOpenId(openId === item.id ? null : item.id)}>
+                  onClick={() => toggle(item.id)}>
                   {openId === item.id ? '닫기' : '열기'}
                 </button>
               )}
@@ -90,7 +100,7 @@ export default function LabPanel({ role, items, onChanged }) {
         ))}
       </div>
       {/* 올린 HTML 은 TMS 데이터에 접근하지 못하도록 allow-same-origin 없이 연다. */}
-      {open?.html && <iframe className="study-frame" title={open.title} sandbox="allow-scripts" srcDoc={open.html} />}
+      {open && opened.html && <iframe className="study-frame" title={open.title} sandbox="allow-scripts" srcDoc={opened.html} />}
       {removing && (
         <ConfirmDialog title="실험을 삭제할까요?" message={removing.title} confirmLabel="삭제"
           onCancel={() => setRemoving(null)}

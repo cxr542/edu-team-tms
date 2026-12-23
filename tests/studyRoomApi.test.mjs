@@ -117,3 +117,28 @@ describe('study room api files', () => {
     expect((await admin('nothing')).status).toBe(400);
   });
 });
+
+describe('study room api review fixes', () => {
+  it('keeps the old slides when saving the lecture fails during a replace', async () => {
+    const id = await lecture();
+    const oldPath = db.tables.study_files[0].data.path;
+    const next = await upload('slides', 'b.pdf');
+    const from = db.from;
+    db.from = (name) => {
+      const q = from(name);
+      if (name === 'study_lectures') q.upsert = () => ({ then: (r) => r({ data: null, error: { message: 'down' } }) });
+      return q;
+    };
+    const res = await admin('saveLecture', { id, title: '개요', pages: 3, slides: next }, { client: { from: db.from, storage: db.storage } });
+    expect(res.status).toBe(500);
+    expect(db.objects.has(oldPath)).toBe(true);
+  });
+
+  it('leaves lab html out of the room and serves it one lab at a time', async () => {
+    const labId = (await admin('addLab', { title: '실험', html: '<p>hi</p>' })).data;
+    const [item] = (await yhkim('room')).data.lab;
+    expect([item.html, item.hasHtml]).toEqual([undefined, true]);
+    expect((await yhkim('labHtml', { id: labId })).data).toBe('<p>hi</p>');
+    expect((await call('/wschoi', 'labHtml', { id: labId })).status).toBe(403);
+  });
+});

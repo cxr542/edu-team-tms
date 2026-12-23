@@ -113,9 +113,11 @@ const ACTIONS = {
     const [lectures, lab, rows] = await Promise.all([store.listLectures(), store.listLab(), backend.getAll('progress')]);
     const codes = new Set(TEAM_KPI_MEMBERS.map((m) => m.code));
     const progress = Object.fromEntries(rows.filter((p) => codes.has(p.userCode)).map((p) => [p.id, p]));
-    return { lectures, lab, progress };
+    // 실험 HTML은 크기 때문에 목록에 싣지 않고 열 때 하나씩 내려준다(함수 응답 한도 약 4.5MB).
+    return { lectures, lab: lab.map(({ html, ...item }) => ({ ...item, hasHtml: Boolean(html) })), progress };
   },
   posts: ({ store }, role, a) => store.listPosts(a.lectureId),
+  labHtml: async ({ backend }, role, a) => (await backend.get('lab', String(a.id)))?.html || null,
   async fileUrl({ backend, client }, role, a) {
     const row = a.id ? await backend.get('files', String(a.id)) : null;
     if (!row?.path) return null;

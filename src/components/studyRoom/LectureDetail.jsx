@@ -13,7 +13,11 @@ function useStoredFile(fileId, onError) {
     setFile(null);
     if (fileId) {
       studyStore.getFile(fileId).then((row) => {
-        if (stale || !row) return;
+        if (stale) return;
+        if (!row) {
+          onError('파일을 찾을 수 없습니다. 관리자에게 다시 올려 달라고 해 주세요.');
+          return;
+        }
         url = URL.createObjectURL(row.blob);
         setFile({ blob: row.blob, url });
       }, (err) => {
@@ -51,7 +55,7 @@ export default function LectureDetail({ role, lecture, progress, onBack, onEdit,
   );
 
   useEffect(() => {
-    if (tab === 'slides' && slides) save(() => studyStore.markSeen(role, lecture.id, page));
+    if (!role.isAdmin && tab === 'slides' && slides) save(() => studyStore.markSeen(role, lecture.id, page));
   }, [tab, slides, page, role, lecture.id, save]);
 
   const move = useCallback((delta) => setPage((p) => Math.min(lecture.pages, Math.max(1, p + delta))), [lecture.pages]);
