@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAdminSessionCookie } from '../server/api-utils/adminSession.js';
 import { handleCsrStaleCheck } from '../server/api-utils/csrStaleCheck.js';
 import { isStaleCsr } from '../src/utils/csrStale.js';
@@ -50,8 +50,12 @@ function createRes() {
 
 describe('stale CSR check API', () => {
   let db;
+  afterEach(() => vi.useRealTimers());
   beforeEach(() => {
-    process.env.TMS_ADMIN_GATE_PASSWORD = 'secret-gate';
+    // 검사 코드는 현재 시각을 쓰므로 예시 날짜의 기준(NOW)에 시계를 고정한다
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+    process.env.TMS_ADMIN_GATE_PASSWORD = 'secret-gate'; // example value (test fixture)
     process.env.TMS_ADMIN_SESSION_SECRET = 'session-secret';
     db = makeFakeSupabase({
       csr_requests: [
