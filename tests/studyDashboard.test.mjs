@@ -32,3 +32,21 @@ describe('summarize', () => {
     expect(summarize({ learners: ['A'], lectures: [], progress: {}, posts: [] }).totals.percent).toBe(0);
   });
 });
+
+describe('summarize within courses', () => {
+  const access = { A: ['y'], B: ['x', 'y'] };
+  const result = summarize({ learners: ['A', 'B', 'C'], lectures, progress, posts: [], access });
+
+  it('counts each learner over their own lectures', () => {
+    expect(result.learners.map((r) => [r.code, r.lectures, r.done, r.percent])).toEqual([['A', 1, 1, 100], ['B', 2, 0, 0], ['C', 0, 0, null]]);
+    expect(result.totals.percent).toBe(50); // C 는 평균에서 뺀다
+    expect(result.lectures.map((l) => [l.id, l.learners, l.done, l.percent])).toEqual([['x', 1, 0, 0], ['y', 2, 1, 50]]);
+  });
+
+  it('shows null when there is nothing to count', () => {
+    const empty = summarize({ learners: ['A'], lectures, progress, posts: [], access: {} });
+    expect(empty.totals.percent).toBeNull();
+    expect(empty.lectures.map((l) => l.percent)).toEqual([null, null]);
+    expect(empty.next).toEqual({ id: 'x', title: '개요' });
+  });
+});

@@ -7,6 +7,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { createStudyStore } from '../../src/utils/studyStore.js';
+import { accessMap } from '../../src/utils/studyCourses.js';
 import { lectureFileIds, STUDY_LANGS } from '../../src/utils/studyLangs.js';
 import { STUDY_ADMIN_CODE } from '../../src/utils/studyRoomAccess.js';
 import { checkLoginAllowed, clientIp, recordLoginResult } from './adminLoginThrottle.js';
@@ -19,6 +20,10 @@ import {
   checkPassword, createAccount, getAccount, listAccounts, normalizeLoginId,
   setAccountActive, setAccountPassword, userCodeOf,
 } from './studyAccounts.js';
+import {
+  approveRequest, assignCourse, cancelRequest, deleteCourse, listCourses, listEnrollments,
+  rejectRequest, removeEnrollment, removeLectureFromCourses, requestCourse, saveCourse,
+} from './studyCourses.js';
 import { clearLearnerCookie, createLearnerCookie, isLearnerLoginConfigured, isValidLearnerSession, readLearnerCookie } from './studySession.js';
 
 const MAX_BYTES = 50 * 1024 * 1024;
@@ -186,18 +191,72 @@ async function accountsFor(client, role) {
 }
 
 const namesOf = (accounts) => Object.fromEntries(accounts.map((a) => [a.userCode, a.name]));
+const activeCodes = async (client) => (await listAccounts(client)).filter((a) => a.active).map((a) => a.userCode);
+
+/** 과정과 수강 기록. 계정과 같이, 관리자 화면은 테이블을 만들기 전에도 열려야 한다. */
+async function coursesFor(client, role) {
+  try {
+    const [courses, enrollments] = await Promise.all([listCourses(client), listEnrollments(client)]);
+    return { courses, enrollments, access: accessMap(courses, enrollments) };
+  } catch (err) {
+    if (!role.isAdmin) throw err;
+    console.error('[study-room] courses unavailable:', err.message);
+    return { courses: [], enrollments: [], access: {} };
+  }
+}
+
+/** 수강생이 볼 수 있는 강의 ID. */
+const myLectureIds = async (client, role) => new Set((await coursesFor(client, role)).access[role.userCode] || []);
+
+/** 내 과정의 강의가 아니면 거부한다. 관리자는 모두 볼 수 있다. */
+async function requireLecture(client, role, lectureId) {
+  if (role.isAdmin) return;
+  if (!(await myLectureIds(client, role)).has(lectureId)) throw new Refused(403, DENIED, 'lecture-denied');
+}
+
+async function requirePost(client, backend, role, postId) {
+  if (role.isAdmin) return;
+  const post = await backend.get('posts', String(postId));
+  if (post) await requireLecture(client, role, post.lectureId);
+}
+
+/** 수강생 화면의 과정 정보. 다른 수강생의 수강 상태는 담지 않고 남은 자리 수만 준다. */
+async function learnerCourses(client, role, { courses, enrollments }) {
+  const active = new Set(await activeCodes(client));
+  const mine = new Map(enrollments.filter((e) => e.userCode === role.userCode).map((e) => [e.courseId, e.status]));
+  const open = courses.filter((c) => {
+    const status = mine.get(c.id);
+    if (status === 'approved') return false;
+    return status === 'requested' || (c.kind === 'open' && (c.accepting || status === 'rejected'));
+  });
+  return {
+    courses: courses.filter((c) => mine.get(c.id) === 'approved'),
+    openCourses: open.map((c) => {
+      const taken = enrollments.filter((e) => e.courseId === c.id && e.status === 'approved' && active.has(e.userCode)).length;
+      const remaining = c.capacity === null ? null : Math.max(0, c.capacity - taken);
+      return {
+        id: c.id, name: c.name, description: c.description, dueDate: c.dueDate, capacity: c.capacity,
+        remaining, full: remaining === 0, status: mine.get(c.id) || null, accepting: c.accepting,
+      };
+    }),
+  };
+}
 
 const ACTIONS = {
   async room({ store, backend, client }, role) {
     const [lectures, lab, rows, accounts] = await Promise.all([store.listLectures(), store.listLab(), backend.getAll('progress'), accountsFor(client, role)]);
+    const study = await coursesFor(client, role);
+    const allowed = new Set(study.access[role.userCode] || []);
+    const canSee = (lectureId) => role.isAdmin || allowed.has(lectureId);
     const codes = new Set(role.isAdmin ? accounts.map((a) => a.userCode) : [role.userCode]);
-    const progress = Object.fromEntries(rows.filter((p) => codes.has(p.userCode)).map((p) => [p.id, p]));
+    const progress = Object.fromEntries(rows.filter((p) => codes.has(p.userCode) && canSee(p.lectureId)).map((p) => [p.id, p]));
     const learners = role.isAdmin
       ? accounts.filter((a) => a.active).map((a) => ({ code: a.userCode, name: a.name }))
       : [{ code: role.userCode, name: role.name }];
     // 실험 HTML은 크기 때문에 목록에 싣지 않고 열 때 하나씩 내려준다(함수 응답 한도 약 4.5MB).
     return {
-      lectures,
+      ...(role.isAdmin ? study : await learnerCourses(client, role, study)),
+      lectures: lectures.filter((l) => canSee(l.id)),
       lab: lab.map(({ html, ...item }) => ({ ...item, hasHtml: Boolean(html) })),
       progress,
       me: { userCode: role.userCode, name: role.name },
@@ -209,13 +268,20 @@ const ACTIONS = {
   async dashboard({ store, backend, client }, role) {
     const [lectures, rows, all, accounts] = await Promise.all([store.listLectures(), backend.getAll('progress'), backend.getAll('posts'), accountsFor(client, role)]);
     const mine = new Set(all.filter((p) => p.userCode === role.userCode).map((p) => p.id));
+    const study = await coursesFor(client, role);
+    const allowed = new Set(study.access[role.userCode] || []);
+    const canSee = (lectureId) => role.isAdmin || allowed.has(lectureId);
     const visible = (p) => role.isAdmin || p.userCode === role.userCode;
+    const enrollments = study.enrollments.filter(visible);
     return {
+      courses: role.isAdmin ? study.courses : study.courses.filter((c) => enrollments.some((e) => e.courseId === c.id && e.status === 'approved')),
+      enrollments,
+      access: role.isAdmin ? study.access : { [role.userCode]: [...allowed] },
       learners: role.isAdmin ? accounts.filter((a) => a.active).map((a) => a.userCode) : [role.userCode],
       names: namesOf(accounts),
-      lectures,
-      progress: Object.fromEntries(rows.filter(visible).map((p) => [p.id, p])),
-      posts: all.filter((p) => visible(p) || mine.has(p.parentId)),
+      lectures: lectures.filter((l) => canSee(l.id)),
+      progress: Object.fromEntries(rows.filter((p) => visible(p) && canSee(p.lectureId)).map((p) => [p.id, p])),
+      posts: all.filter((p) => (visible(p) || mine.has(p.parentId)) && canSee(p.lectureId)),
     };
   },
   users({ client }, role) {
@@ -234,9 +300,50 @@ const ACTIONS = {
     requireAdmin(role);
     await setAccountActive(client, a.id, a.active);
   },
-  posts: ({ store }, role, a) => store.listPosts(a.lectureId),
+  async saveCourse({ store, client }, role, a) {
+    requireAdmin(role);
+    return saveCourse(client, a, (await store.listLectures()).map((l) => l.id));
+  },
+  async deleteCourse({ client }, role, a) {
+    requireAdmin(role);
+    await deleteCourse(client, a.id);
+  },
+  async assignCourse({ client }, role, a) {
+    requireAdmin(role);
+    await assignCourse(client, a.courseId, String(a.userCode), await activeCodes(client));
+  },
+  async approveRequest({ client }, role, a) {
+    requireAdmin(role);
+    await approveRequest(client, a.courseId, String(a.userCode), await activeCodes(client));
+  },
+  async rejectRequest({ client }, role, a) {
+    requireAdmin(role);
+    await rejectRequest(client, a.courseId, String(a.userCode));
+  },
+  async removeEnrollment({ client }, role, a) {
+    requireAdmin(role);
+    await removeEnrollment(client, a.courseId, String(a.userCode));
+  },
+  // 수강생 본인의 신청·취소. 누구의 신청인지는 본문이 아니라 로그인으로 정한다.
+  async requestCourse({ client }, role, a) {
+    if (role.isAdmin) throw new Refused(403, DENIED);
+    await requestCourse(client, a.courseId, role.userCode, await activeCodes(client));
+  },
+  async cancelRequest({ client }, role, a) {
+    if (role.isAdmin) throw new Refused(403, DENIED);
+    await cancelRequest(client, a.courseId, role.userCode);
+  },
+  async posts({ store, client }, role, a) {
+    await requireLecture(client, role, a.lectureId);
+    return store.listPosts(a.lectureId);
+  },
   labHtml: async ({ backend }, role, a) => (await backend.get('lab', String(a.id)))?.html || null,
   async fileUrl({ backend, client }, role, a) {
+    if (!role.isAdmin) {
+      const allowed = await myLectureIds(client, role);
+      const mine = (await backend.getAll('lectures')).filter((l) => allowed.has(l.id)).flatMap(lectureFileIds);
+      if (!mine.includes(a.id)) throw new Refused(403, DENIED, 'lecture-denied');
+    }
     const row = a.id ? await backend.get('files', String(a.id)) : null;
     if (!row?.path) return null;
     const { data, error } = await client.storage.from(STUDY_BUCKET).createSignedUrl(row.path, URL_SECONDS);
@@ -269,12 +376,31 @@ const ACTIONS = {
     return { fileId: id };
   },
   saveLecture: async ({ store, backend }, role, a) => store.saveLecture(role, await lectureInput(backend, a)),
-  deleteLecture: ({ store }, role, a) => store.deleteLecture(role, a.id),
-  markSeen: ({ store }, role, a) => store.markSeen(role, a.lectureId, a.page),
-  setDone: ({ store }, role, a) => store.setDone(role, a.lectureId, a.done),
-  addPost: ({ store }, role, a) => store.addPost(role, a.lectureId, a.body, a.parentId || null),
-  editPost: ({ store }, role, a) => store.editPost(role, a.id, a.body),
-  deletePost: ({ store }, role, a) => store.deletePost(role, a.id),
+  async deleteLecture({ store, client }, role, a) {
+    await store.deleteLecture(role, a.id);
+    // 과정 테이블을 만들기 전에도 강의 삭제는 끝나야 한다. 남은 ID는 진도 계산에서 무시된다.
+    await removeLectureFromCourses(client, a.id).catch((err) => console.error('[study-room] course cleanup failed:', err.message));
+  },
+  async markSeen({ store, client }, role, a) {
+    await requireLecture(client, role, a.lectureId);
+    return store.markSeen(role, a.lectureId, a.page);
+  },
+  async setDone({ store, client }, role, a) {
+    await requireLecture(client, role, a.lectureId);
+    return store.setDone(role, a.lectureId, a.done);
+  },
+  async addPost({ store, client }, role, a) {
+    await requireLecture(client, role, a.lectureId);
+    return store.addPost(role, a.lectureId, a.body, a.parentId || null);
+  },
+  async editPost({ store, backend, client }, role, a) {
+    await requirePost(client, backend, role, a.id);
+    return store.editPost(role, a.id, a.body);
+  },
+  async deletePost({ store, backend, client }, role, a) {
+    await requirePost(client, backend, role, a.id);
+    return store.deletePost(role, a.id);
+  },
   addLab: ({ store }, role, a) => store.addLab(role, labInput(a)),
   editLab: ({ store }, role, a) => store.editLab(role, a.id, labInput(a)),
   deleteLab: ({ store }, role, a) => store.deleteLab(role, a.id),

@@ -84,3 +84,40 @@ describe('study api accounts', () => {
     ]);
   });
 });
+
+describe('study api courses', () => {
+  it('sends course and enrollment actions with their arguments', async () => {
+    const sent = [];
+    const echo = (action) => (args) => (sent.push([action, args]), reply(null));
+    const actions = ['saveCourse', 'deleteCourse', 'assignCourse', 'approveRequest', 'rejectRequest', 'removeEnrollment', 'requestCourse', 'cancelRequest'];
+    const api = createStudyApi(fakeFetch(Object.fromEntries(actions.map((a) => [a, echo(a)]))).fetchFn);
+    await api.saveCourse({ name: 'n' });
+    await api.deleteCourse('k');
+    await api.assignCourse('k', 'A');
+    await api.approveRequest('k', 'A');
+    await api.rejectRequest('k', 'A');
+    await api.removeEnrollment('k', 'A');
+    await api.requestCourse('k');
+    await api.cancelRequest('k');
+    const pair = { courseId: 'k', userCode: 'A' };
+    expect(sent).toEqual([
+      ['saveCourse', { name: 'n' }], ['deleteCourse', { id: 'k' }], ['assignCourse', pair], ['approveRequest', pair],
+      ['rejectRequest', pair], ['removeEnrollment', pair], ['requestCourse', { courseId: 'k' }], ['cancelRequest', { courseId: 'k' }],
+    ]);
+  });
+});
+
+describe('study api lecture refusal', () => {
+  it('notifies the screen once per refusal and stops after unsubscribing', async () => {
+    const denied = { json: async () => ({ ok: false, code: 'lecture-denied', message: '권한이 없습니다.' }) };
+    const api = createStudyApi(fakeFetch({ addPost: () => denied, room: () => reply(null) }).fetchFn);
+    let count = 0;
+    const off = api.onLectureDenied(() => (count += 1));
+    await expect(api.addPost({}, 'l', 'x')).rejects.toThrow('권한이 없습니다.');
+    await api.loadRoom();
+    expect(count).toBe(1);
+    off();
+    await expect(api.addPost({}, 'l', 'x')).rejects.toThrow();
+    expect(count).toBe(1);
+  });
+});

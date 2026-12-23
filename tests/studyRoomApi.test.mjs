@@ -41,7 +41,17 @@ async function upload(kind, name, size = 10) {
 }
 async function lecture() {
   const slides = await upload('slides', '강의.pdf');
-  return (await admin('saveLecture', { title: '개요', pages: 3, slides })).data;
+  const id = (await admin('saveLecture', { title: '개요', pages: 3, slides })).data;
+  await enroll([id]);
+  return id;
+}
+
+/** 강의를 담은 과정을 만들고 사용 중인 계정(또는 지정한 계정)을 배정한다. */
+async function enroll(lectureIds, userCodes, extra = {}) {
+  const courseId = (await admin('saveCourse', { name: '과정', lectureIds, kind: 'assigned', ...extra })).data;
+  const codes = userCodes || (await admin('room')).data.learners.map((l) => l.code);
+  for (const userCode of codes) await admin('assignCourse', { courseId, userCode });
+  return courseId;
 }
 
 describe('study room api access', () => {
@@ -109,8 +119,8 @@ describe('study room api files', () => {
   });
 
   it('gives a temporary address for a stored file', async () => {
-    const slides = await upload('slides', 'a.pdf');
-    const res = await yhkim('fileUrl', { id: slides.storedId });
+    await lecture();
+    const res = await yhkim('fileUrl', { id: db.tables.study_files[0].id });
     expect(res.data.url).toMatch(/^https:\/\/store\/get\/.+\/slides\.pdf$/);
   });
 
@@ -334,5 +344,151 @@ describe('study room accounts', () => {
     const res = await study('logout', {}, { session: false });
     expect(res.status).toBe(200);
     expect(res.setCookie).toContain('Max-Age=0');
+  });
+});
+
+describe('study room api course access', () => {
+  const study = (action, args, o) => call('/study', action, args, o);
+  const snapshot = () => JSON.stringify(db.tables);
+  async function second() {
+    await createAccount(db, { loginId: 'test01', name: '시험1', password }, 2);
+    return getAccount(db, 'test01');
+  }
+  async function hidden() {
+    const slides = await upload('slides', '비공개.pdf');
+    const id = (await admin('saveLecture', { title: '비공개', pages: 3, slides })).data;
+    const post = (await admin('addPost', { lectureId: id, body: '비공개 글' })).data;
+    return { id, post, fileId: slides.storedId };
+  }
+
+  it('hides lectures, files, posts and progress outside my courses', async () => {
+    const mine = await lecture();
+    const other = await hidden();
+    db.tables.study_progress.push({ id: `${other.id}:A`, data: { id: `${other.id}:A`, lectureId: other.id, userCode: 'A', seen: [1] } });
+    const before = snapshot();
+    for (const [action, args] of [
+      ['posts', { lectureId: other.id }],
+      ['fileUrl', { id: other.fileId }],
+      ['markSeen', { lectureId: other.id, page: 1 }],
+      ['setDone', { lectureId: other.id, done: true }],
+      ['addPost', { lectureId: other.id, body: '몰래' }],
+      ['editPost', { id: other.post, body: '몰래' }],
+      ['deletePost', { id: other.post }],
+    ]) {
+      expect([action, (await study(action, args)).status]).toEqual([action, 403]);
+    }
+    expect((await study('addPost', { lectureId: mine, body: '답', parentId: other.post })).ok).toBe(false);
+    expect(snapshot()).toBe(before);
+    for (const action of ['room', 'dashboard']) {
+      const { data } = await study(action);
+      expect(data.lectures.map((l) => l.id)).toEqual([mine]);
+      expect(Object.keys(data.progress)).toEqual([]);
+      expect(JSON.stringify(data)).not.toContain('비공개');
+    }
+  });
+
+  it('closes access when removed and keeps progress', async () => {
+    const id = await lecture();
+    await study('markSeen', { lectureId: id, page: 1 });
+    const [course] = (await admin('room')).data.courses;
+    expect((await admin('removeEnrollment', { courseId: course.id, userCode: 'A' })).ok).toBe(true);
+    expect((await study('markSeen', { lectureId: id, page: 2 })).status).toBe(403);
+    expect((await study('room')).data.lectures).toEqual([]);
+    expect(db.tables.study_progress[0].data.seen).toEqual([1]);
+    await admin('assignCourse', { courseId: course.id, userCode: 'A' });
+    expect(Object.keys((await study('room')).data.progress)).toEqual([`${id}:A`]);
+  });
+
+  it('lets a learner request and cancel only for themselves', async () => {
+    const other = await second();
+    const id = await lecture();
+    const courseId = (await admin('saveCourse', { name: '신청 과정', lectureIds: [id], kind: 'open', capacity: 3 })).data;
+    expect((await study('requestCourse', { courseId, userCode: 'test01' })).ok).toBe(true);
+    let { data } = await study('room');
+    expect(data.openCourses.map((c) => [c.id, c.status, c.remaining, c.full, c.lectureIds])).toEqual([[courseId, 'requested', 3, false, undefined]]);
+    expect((await study('room', {}, { as: other })).data.openCourses[0].status).toBe(null);
+    expect((await study('cancelRequest', { courseId, userCode: 'test01' })).ok).toBe(true);
+    await study('requestCourse', { courseId });
+    expect((await admin('rejectRequest', { courseId, userCode: 'A' })).ok).toBe(true);
+    expect((await study('room')).data.openCourses[0].status).toBe('rejected');
+    await study('requestCourse', { courseId });
+    expect((await admin('approveRequest', { courseId, userCode: 'A' })).ok).toBe(true);
+    ({ data } = await study('room'));
+    expect(data.openCourses).toEqual([]);
+    expect(data.courses.map((c) => c.name)).toEqual(['과정', '신청 과정']);
+  });
+
+  it('keeps course management to the admin', async () => {
+    const id = await lecture();
+    const before = snapshot();
+    for (const action of ['saveCourse', 'deleteCourse', 'assignCourse', 'approveRequest', 'rejectRequest', 'removeEnrollment']) {
+      const res = await study(action, { id: 'x', courseId: 'x', userCode: 'A', name: '내 과정', lectureIds: [id], kind: 'open' });
+      expect([action, res.status]).toEqual([action, 403]);
+    }
+    expect(snapshot()).toBe(before);
+    expect((await admin('requestCourse', { courseId: 'x' })).status).toBe(403);
+  });
+
+  it("never sends other learners' enrollments to a learner", async () => {
+    await second();
+    await lecture();
+    for (const action of ['room', 'dashboard']) {
+      const res = await study(action);
+      expect(JSON.stringify(res)).not.toContain('test01:');
+      expect((res.data.enrollments || []).every((e) => e.userCode === 'A')).toBe(true);
+    }
+    expect((await admin('dashboard')).data.access).toEqual({ A: expect.any(Array), test01: expect.any(Array) });
+    expect(Object.keys((await study('dashboard')).data.access)).toEqual(['A']);
+  });
+
+  it('keeps the admin room open before the course tables exist', async () => {
+    const id = await lecture();
+    const from = db.from;
+    const down = { then: (r) => r({ data: null, error: { message: 'no table' } }) };
+    const client = { storage: db.storage, from: (name) => (/study_(courses|enrollments)/.test(name) ? { select: () => down } : from(name)) };
+    const room = await admin('room', {}, { client });
+    expect([room.status, room.data.courses, room.data.lectures.length]).toEqual([200, [], 1]);
+    expect((await admin('dashboard', {}, { client })).status).toBe(200);
+    expect((await admin('deleteLecture', { id }, { client })).status).toBe(200);
+  });
+
+  it('ignores a stopped account for capacity', async () => {
+    await second();
+    const id = await lecture();
+    const courseId = await enroll([id], ['A'], { capacity: 1 });
+    expect((await admin('assignCourse', { courseId, userCode: 'test01' })).message).toBe('정원이 찼습니다.');
+    await admin('setUserActive', { id: 'yhkim', active: false });
+    expect((await admin('assignCourse', { courseId, userCode: 'test01' })).ok).toBe(true);
+    expect((await admin('assignCourse', { courseId, userCode: 'A' })).message).toBe('사용 중인 계정이 아닙니다.');
+  });
+
+  it('takes a deleted lecture out of its courses', async () => {
+    const first = await lecture();
+    const second_ = await lecture();
+    await enroll([first, second_]);
+    await admin('deleteLecture', { id: first });
+    expect((await admin('room')).data.courses.map((c) => c.lectureIds)).toEqual([[], [second_], [second_]]);
+  });
+});
+
+describe('study room api refusals', () => {
+  it('marks a lecture refusal so the screen can reload, and nothing else', async () => {
+    const id = await lecture();
+    const [course] = (await admin('room')).data.courses;
+    const post = (await yhkim('addPost', { lectureId: id, body: '질문' })).data;
+    await admin('removeEnrollment', { courseId: course.id, userCode: 'A' });
+    for (const [action, args] of [['addPost', { lectureId: id, body: 'x' }], ['editPost', { id: post, body: 'x' }], ['fileUrl', { id: db.tables.study_files[0].id }]]) {
+      expect([action, (await yhkim(action, args)).code]).toEqual([action, 'lecture-denied']);
+    }
+    expect((await yhkim('sign', { kind: 'slides', name: 'a.pdf', size: 1 })).code).toBeUndefined();
+  });
+
+  it('tells a learner whether a rejected course still takes requests', async () => {
+    const id = await lecture();
+    const courseId = (await admin('saveCourse', { name: '신청 과정', lectureIds: [id], kind: 'open' })).data;
+    await yhkim('requestCourse', { courseId });
+    await admin('rejectRequest', { courseId, userCode: 'A' });
+    await admin('saveCourse', { id: courseId, name: '신청 과정', lectureIds: [id], kind: 'open', accepting: false });
+    expect((await yhkim('room')).data.openCourses.map((c) => [c.status, c.accepting])).toEqual([['rejected', false]]);
   });
 });

@@ -7,6 +7,11 @@ const FILE_KEYS = ['slides', 'video', 'pptx'];
 
 export function createStudyApi(fetchFn) {
   const signedOut = new Set();
+  const denied = new Set();
+  const listen = (set) => (fn) => {
+    set.add(fn);
+    return () => set.delete(fn);
+  };
 
   async function call(action, args = {}) {
     let body;
@@ -24,6 +29,7 @@ export function createStudyApi(fetchFn) {
     if (!body.ok) {
       // 로그인 실패는 로그인 화면이 직접 보여 준다.
       if (body.code === 'learner-login' && action !== 'login') signedOut.forEach((fn) => fn());
+      if (body.code === 'lecture-denied') denied.forEach((fn) => fn());
       throw Object.assign(new Error(body.message || '요청을 처리하지 못했습니다.'), { code: body.code });
     }
     return body.data;
@@ -78,14 +84,20 @@ export function createStudyApi(fetchFn) {
   return {
     login: (loginId, password) => call('login', { loginId, password }),
     logout: () => call('logout'),
-    onSignedOut(fn) {
-      signedOut.add(fn);
-      return () => signedOut.delete(fn);
-    },
+    onSignedOut: listen(signedOut),
+    onLectureDenied: listen(denied),
     listUsers: () => call('users'),
     addUser: (input) => call('addUser', input),
     setUserPassword: (id, password) => call('setUserPassword', { id, password }),
     setUserActive: (id, active) => call('setUserActive', { id, active }),
+    saveCourse: serial((input) => call('saveCourse', input)),
+    deleteCourse: serial((id) => call('deleteCourse', { id })),
+    assignCourse: serial((courseId, userCode) => call('assignCourse', { courseId, userCode })),
+    approveRequest: serial((courseId, userCode) => call('approveRequest', { courseId, userCode })),
+    rejectRequest: serial((courseId, userCode) => call('rejectRequest', { courseId, userCode })),
+    removeEnrollment: serial((courseId, userCode) => call('removeEnrollment', { courseId, userCode })),
+    requestCourse: serial((courseId) => call('requestCourse', { courseId })),
+    cancelRequest: serial((courseId) => call('cancelRequest', { courseId })),
     loadRoom: () => call('room'),
     loadDashboard: () => call('dashboard'),
     listPosts: (lectureId) => call('posts', { lectureId }),
