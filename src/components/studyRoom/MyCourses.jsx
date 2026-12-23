@@ -1,0 +1,84 @@
+import React, { useState } from 'react';
+import { courseProgress } from '../../utils/studyCourses.js';
+import { statusOf } from '../../utils/studyStore.js';
+
+const dueText = (day) => `${Number(day.slice(5, 7))}월 ${Number(day.slice(8, 10))}일까지`;
+
+/** 수강생 「과정」 탭: 내 과정의 강의와, 신청할 수 있는 과정. */
+export default function MyCourses({ courses, openCourses, lectures, progress, userCode, today, onOpen, onRequest, onCancel }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const run = async (work) => {
+    setBusy(true);
+    setError('');
+    try {
+      await work();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (courses.length === 0 && openCourses.length === 0) {
+    return <p className="study-card">아직 수강 중인 과정이 없습니다. 관리자가 배정하면 여기에 보입니다.</p>;
+  }
+
+  const button = (course, text, work) => (
+    <button type="button" className="study-btn study-btn--ghost" disabled={busy} aria-label={`${course.name} ${text}`} onClick={() => run(() => work(course.id))}>{text}</button>
+  );
+
+  return (
+    <>
+      {error && <p className="study-error" role="alert">{error}</p>}
+      <h2>내 과정</h2>
+      {courses.length === 0 && <p className="study-card">아직 수강 중인 과정이 없습니다.</p>}
+      {courses.map((c) => {
+        const state = courseProgress(c, progress, userCode, lectures, today);
+        const rows = c.lectureIds.map((id) => lectures.find((l) => l.id === id)).filter(Boolean);
+        return (
+          <section className="study-card" key={c.id}>
+            <h3>{c.name}</h3>
+            <p className="study-hint">
+              {c.dueDate ? `${dueText(c.dueDate)} · ` : ''}
+              {state.complete ? '완료' : `진도 ${state.percent}%`}
+              {state.overdue && <strong className="study-error"> · 기한 지남</strong>}
+            </p>
+            {c.description && <p>{c.description}</p>}
+            <ol className="study-order">
+              {rows.map((l) => (
+                <li key={l.id}>
+                  <button type="button" className="study-link" onClick={() => onOpen(l.id)}>{l.title}</button>
+                  <span className="study-hint">{l.pages}쪽{l.videoId ? ' · 영상' : ''} · {statusOf(progress[`${l.id}:${userCode}`], l.pages)}</span>
+                </li>
+              ))}
+            </ol>
+          </section>
+        );
+      })}
+      {openCourses.length > 0 && (
+        <>
+          <h2>신청할 수 있는 과정</h2>
+          <ul className="study-card study-open-list">
+            {openCourses.map((c) => (
+              <li className="study-open" key={c.id}>
+                <div>
+                  <strong>{c.name}</strong>
+                  {c.description && <p className="study-hint">{c.description}</p>}
+                  <p className="study-hint">
+                    {c.dueDate ? `${dueText(c.dueDate)} · ` : ''}
+                    {c.status === 'requested' ? '승인 대기 중' : c.status === 'rejected' ? '반려되었습니다.' : c.full ? '정원이 찼습니다.' : c.remaining === null ? '정원 제한 없음' : `남은 자리 ${c.remaining}`}
+                  </p>
+                </div>
+                {c.status === 'requested' ? button(c, '신청 취소', onCancel)
+                  : c.full ? null
+                    : button(c, c.status === 'rejected' ? '다시 신청' : '수강 신청', onRequest)}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </>
+  );
+}

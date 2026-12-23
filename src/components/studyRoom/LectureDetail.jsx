@@ -53,9 +53,11 @@ export default function LectureDetail({ role, lecture, progress, names, onBack, 
         await onChanged();
       } catch (err) {
         setError(err.message);
+        // 보는 중에 과정에서 빠졌을 수 있다. 다시 읽어 볼 수 없는 강의면 과정 목록으로 돌아간다.
+        if (!role.isAdmin) await onChanged();
       }
     },
-    [onChanged]
+    [onChanged, role.isAdmin]
   );
 
   useEffect(() => {
@@ -68,7 +70,7 @@ export default function LectureDetail({ role, lecture, progress, names, onBack, 
     <>
       <div className="study-bar">
         <div>
-          <button type="button" className="study-link" onClick={onBack}>강의 목록</button>
+          <button type="button" className="study-link" onClick={onBack}>{role.isAdmin ? '강의 목록' : '과정 목록'}</button>
           <h2>{lecture.title}</h2>
           <p className="study-hint">{lecture.description}</p>
         </div>

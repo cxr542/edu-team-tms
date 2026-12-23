@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import CourseForm from '../src/components/studyRoom/CourseForm.jsx';
 import CoursePanel from '../src/components/studyRoom/CoursePanel.jsx';
 import CourseRoster from '../src/components/studyRoom/CourseRoster.jsx';
+import MyCourses from '../src/components/studyRoom/MyCourses.jsx';
 
 const render = (type, props) => renderToStaticMarkup(React.createElement(type, props));
 const noop = () => {};
@@ -55,5 +56,42 @@ describe('course roster', () => {
     expect(html).not.toContain('중지된 사람');
     expect(html).toContain('<option value="c">시험2</option>');
     expect(html).not.toContain('<option value="A">');
+  });
+});
+
+describe('my courses for a learner', () => {
+  const mine = { ...course, dueDate: '2027-01-15' };
+  const open = (id, name, extra) => ({ id, name, description: '', dueDate: '', capacity: 10, remaining: 4, full: false, status: null, ...extra });
+  const props = {
+    courses: [mine], lectures, userCode: 'A', today: '2027-01-16', progress: { 'y:A': { done: true, seen: [] } },
+    openCourses: [
+      open('o1', '새 과정'), open('o2', '대기 과정', { status: 'requested' }),
+      open('o3', '반려 과정', { status: 'rejected' }), open('o4', '마감 과정', { remaining: 0, full: true }),
+    ],
+    onOpen: noop, onRequest: noop, onCancel: noop,
+  };
+
+  it('shows the due date, progress, overdue mark and lectures in course order', () => {
+    const html = render(MyCourses, props);
+    expect(html).toContain('1월 15일까지');
+    expect(html).toContain('진도 50%');
+    expect(html).toContain('기한 지남');
+    expect(html.indexOf('>심화</button>')).toBeLessThan(html.indexOf('>개요</button>'));
+  });
+
+  it('offers the action that fits each course that can be requested', () => {
+    const items = render(MyCourses, props).split('<li class="study-open"').slice(1);
+    expect(items[0]).toContain('남은 자리 4');
+    expect(items[0]).toContain('>수강 신청</button>');
+    expect(items[1]).toContain('승인 대기 중');
+    expect(items[1]).toContain('>신청 취소</button>');
+    expect(items[2]).toContain('반려되었습니다.');
+    expect(items[2]).toContain('>다시 신청</button>');
+    expect(items[3]).toContain('정원이 찼습니다.');
+    expect(items[3]).not.toContain('<button');
+  });
+
+  it('says when there is nothing yet', () => {
+    expect(render(MyCourses, { ...props, courses: [], openCourses: [] })).toContain('아직 수강 중인 과정이 없습니다.');
   });
 });

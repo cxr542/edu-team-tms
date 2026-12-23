@@ -41,6 +41,9 @@ ul.study-card { list-style: none; margin: 0; }
 .study-order .study-link:disabled { color: var(--text-secondary); cursor: default; }
 .study-room select { font: inherit; padding: 0.4rem 0.5rem; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-secondary); color: inherit; }
 .study-room select:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.study-open-list { padding-top: 0; padding-bottom: 0; }
+.study-open { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; padding: 0.9rem 0; border-bottom: 1px solid var(--border-color); }
+.study-open:last-child { border-bottom: 0; }
 .study-hint { font-weight: 400; font-size: 0.85rem; color: var(--text-secondary); }
 .study-error { color: var(--color-danger); }
 .study-dialog { margin: auto; border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.25rem; max-width: 26rem; display: none; flex-direction: column; gap: 0.75rem; }

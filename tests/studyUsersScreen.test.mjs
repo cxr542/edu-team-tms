@@ -39,23 +39,15 @@ describe('lecture list columns', () => {
   const base = { lectures, progress, onOpen: noop, onNew: noop };
 
   it('gives the admin one column per learner', () => {
-    const html = render(LectureList, { ...base, role: { isAdmin: true, userCode: 'admin' }, learners });
+    const html = render(LectureList, { ...base, learners });
     expect(headers(html)).toEqual(['강의', '분량', '김윤형', '시험1']);
-    expect(headers(render(LectureList, { ...base, role: { isAdmin: true, userCode: 'admin' }, learners: [] }))).toEqual(['강의', '분량']);
-  });
-
-  it('gives a learner only their own state', () => {
-    const html = render(LectureList, { ...base, role: { isAdmin: false, userCode: 'test01' }, learners: [learners[1]] });
-    expect(headers(html)).toEqual(['강의', '분량', '내 상태']);
-    expect(html).toContain('완료');
-    expect(html).not.toContain('1 / 2');
+    expect(headers(render(LectureList, { ...base, learners: [] }))).toEqual(['강의', '분량']);
   });
 });
 
 describe('lecture list and courses', () => {
   it('shows a dash where the learner has no access', () => {
     const html = render(LectureList, {
-      role: { isAdmin: true, userCode: 'admin' },
       lectures: [{ id: 'x', title: '개요', pages: 2 }],
       progress: { 'x:test01': { seen: [], done: true } },
       learners: [{ code: 'A', name: '김윤형' }, { code: 'test01', name: '시험1' }],
