@@ -7,6 +7,11 @@
 
 ## 2026-12-23
 
+### [수정] fix(study-room): 추천 설명에서 목차 쪽과 번호 제거
+
+- fix(study-room): 추천 설명에서 목차 쪽과 번호 제거
+- PR #364: https://github.com/cxr542/edu-team-tms/pull/364
+
 ### [신규] feat(study-room): 언어별 강의자료, 끌어다 놓기 칸 개선
 
 - feat(study-room): 언어별 강의자료, 끌어다 놓기 칸 개선
