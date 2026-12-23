@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { studyStore, useStudyRoom } from '../hooks/useStudyRoom.js';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useStudyRoom } from '../hooks/useStudyRoom.js';
 import Dashboard from '../components/studyRoom/Dashboard.jsx';
 import LabPanel from '../components/studyRoom/LabPanel.jsx';
 import LectureDetail from '../components/studyRoom/LectureDetail.jsx';
@@ -9,7 +9,7 @@ import LearnerLogin from '../components/studyRoom/LearnerLogin.jsx';
 import UserPanel from '../components/studyRoom/UserPanel.jsx';
 
 function StudyRoom({ role: { isAdmin, userCode: routeCode } }) {
-  const { loading, error, needsLogin, lectures, lab, progress, me, names, learners, reload } = useStudyRoom();
+  const { loading, error, needsLogin, lectures, lab, progress, me, names, learners, reload, logout } = useStudyRoom();
   // 수강생의 학습 기록은 주소가 아니라 로그인한 계정에 쌓인다.
   const userCode = isAdmin ? routeCode : me?.userCode;
   const role = useMemo(() => ({ isAdmin, userCode }), [isAdmin, userCode]);
@@ -18,15 +18,18 @@ function StudyRoom({ role: { isAdmin, userCode: routeCode } }) {
   const current = lectures.find((l) => l.id === view.id);
   const toList = () => setView({ name: 'list' });
 
+  // 다음에 로그인한 사람이 앞사람이 보던 화면에 들어가지 않게 한다.
+  useEffect(() => {
+    if (needsLogin) setView({ name: 'dashboard' });
+  }, [needsLogin]);
+
   if (loading) return <p>불러오는 중입니다.</p>;
   if (needsLogin) return <LearnerLogin onDone={reload} />;
 
-  const logout = async () => {
+  const onLogout = async () => {
     setLogoutError('');
     try {
-      await studyStore.logout();
-      setView({ name: 'dashboard' });
-      await reload();
+      await logout();
     } catch (err) {
       setLogoutError(err.message);
     }
@@ -38,7 +41,7 @@ function StudyRoom({ role: { isAdmin, userCode: routeCode } }) {
       {!isAdmin && me && (
         <div className="study-actions study-account">
           <span>{me.name}</span>
-          <button type="button" className="study-btn study-btn--ghost" onClick={logout}>로그아웃</button>
+          <button type="button" className="study-btn study-btn--ghost" onClick={onLogout}>로그아웃</button>
         </div>
       )}
       <div className="study-tabs" role="group" aria-label="학습실 구분">

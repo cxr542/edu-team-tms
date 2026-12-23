@@ -77,4 +77,6 @@ async function change(client, loginId, patch) {
 export const setAccountPassword = async (client, loginId, password) =>
   change(client, loginId, { passwordHash: hashPassword(validPassword(password)) });
 
-export const setAccountActive = (client, loginId, active) => change(client, loginId, { active: Boolean(active) });
+// 중지한 때를 남겨 두면, 다시 사용해도 중지 전의 로그인 쿠키는 살아나지 않는다.
+export const setAccountActive = (client, loginId, active) =>
+  change(client, loginId, active ? { active: true } : { active: false, stoppedAt: Date.now() });

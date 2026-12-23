@@ -258,6 +258,23 @@ describe('study room accounts', () => {
     expect((await study('room', {}, { as: fresh })).status).toBe(401);
   });
 
+  it('does not bring back an old session when a stopped account is resumed', async () => {
+    await admin('setUserActive', { id: 'yhkim', active: false });
+    await admin('setUserActive', { id: 'yhkim', active: true });
+    expect((await study('room')).status).toBe(401);
+    expect((await study('room', {}, { as: await getAccount(db, 'yhkim') })).status).toBe(200);
+  });
+
+  it('keeps counting wrong guesses when the guesser signs in to their own account in between', async () => {
+    await second();
+    const own = () => study('login', { loginId: 'test01', password }, { session: false });
+    for (let i = 0; i < 5; i += 1) {
+      await login('yhkim', 'wrong-password');
+      await own();
+    }
+    expect((await login('yhkim', password)).status).toBe(429);
+  });
+
   it('allows /study and /yhkim only', async () => {
     expect((await study('room')).status).toBe(200);
     expect((await yhkim('room')).status).toBe(200);

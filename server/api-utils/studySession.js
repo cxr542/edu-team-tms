@@ -16,9 +16,9 @@ function same(a, b) {
   return left.length === right.length && crypto.timingSafeEqual(left, right);
 }
 
-// 비밀번호 해시를 서명에 넣으므로 비밀번호를 바꾸면 기존 로그인이 끝난다.
+// 비밀번호 해시와 중지한 때를 서명에 넣으므로, 비밀번호를 바꾸거나 중지하면 기존 로그인이 끝난다.
 const sign = (account, expiresAt) =>
-  crypto.createHmac('sha256', secret()).update(`study:${account.id}:${expiresAt}:${account.passwordHash}`).digest('base64url');
+  crypto.createHmac('sha256', secret()).update(`study:${account.id}:${expiresAt}:${account.passwordHash}:${account.stoppedAt || ''}`).digest('base64url');
 
 const cookieText = (value, maxAge) => {
   const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';

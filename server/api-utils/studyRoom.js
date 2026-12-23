@@ -90,8 +90,11 @@ async function learnerLogin(req, res, client, args) {
   }
   const account = await getAccount(client, normalizeLoginId(args.loginId));
   const ok = checkPassword(args.password, account?.passwordHash) && account.active;
-  await recordLoginResult(attempt, ok);
-  if (!ok) throw new Refused(401, LOGIN_FAILED, 'learner-login');
+  // 성공은 기록하지 않는다. 기록하면 실패 횟수가 지워져, 자기 계정 로그인을 섞어 남의 비밀번호를 계속 시도할 수 있다.
+  if (!ok) {
+    await recordLoginResult(attempt, false);
+    throw new Refused(401, LOGIN_FAILED, 'learner-login');
+  }
   res.setHeader('Set-Cookie', createLearnerCookie(account));
   return json(res, 200, { ok: true, data: null });
 }
