@@ -7,6 +7,11 @@
 
 ## 2026-12-23
 
+### [신규] feat(study-room): 언어별 강의자료, 끌어다 놓기 칸 개선
+
+- feat(study-room): 언어별 강의자료, 끌어다 놓기 칸 개선
+- PR #363: https://github.com/cxr542/edu-team-tms/pull/363
+
 ### [신규] feat(study-room): 현황 대시보드, 끌어다 놓기, 제목·설명 추천
 
 - feat(study-room): 현황 대시보드, 끌어다 놓기, 제목·설명 추천
