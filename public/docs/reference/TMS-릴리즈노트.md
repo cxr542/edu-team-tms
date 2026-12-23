@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-23
+
+### [기타] test(csr): pin the clock in the stale-request API test
+
+- test(csr): pin the clock in the stale-request API test
+- PR #360: https://github.com/cxr542/edu-team-tms/pull/360
+
 ## 2026-12-22
 
 ### [수정] fix(glossary): 수정 창에 과목 태그 선택 위치 안내 추가
