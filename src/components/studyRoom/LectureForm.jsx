@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { studyStore } from '../../hooks/useStudyRoom.js';
 import { readPdfPageCount, readPdfTextItems } from '../../utils/studyPdf.js';
+import { STUDY_LANGS } from '../../utils/studyLangs.js';
 import { suggestFromPages } from '../../utils/studyUpload.js';
 import FileDrop from './FileDrop.jsx';
 
@@ -12,6 +13,9 @@ export default function LectureForm({ role, lecture, onClose, onSaved }) {
   const [removeVideo, setRemoveVideo] = useState(false);
   const [removePptx, setRemovePptx] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [langFiles, setLangFiles] = useState({}); // { en: { slides, video, pptx } }
+  const [removeLangs, setRemoveLangs] = useState({});
+  const pickLang = (code, key) => (file) => setLangFiles((all) => ({ ...all, [code]: { ...all[code], [key]: file } }));
   const [error, setError] = useState('');
 
   const [suggested, setSuggested] = useState(false);
@@ -44,7 +48,16 @@ export default function LectureForm({ role, lecture, onClose, onSaved }) {
     setError('');
     try {
       const pages = files.slides ? await readPdfPageCount(files.slides) : undefined;
+      const langs = {};
+      for (const { code } of STUDY_LANGS) {
+        const set = langFiles[code];
+        if (removeLangs[code]) langs[code] = null;
+        else if (set && Object.values(set).some(Boolean)) {
+          langs[code] = { ...set, pages: set.slides ? await readPdfPageCount(set.slides) : undefined };
+        }
+      }
       await studyStore.saveLecture(role, {
+        langs,
         id: lecture?.id,
         title,
         description,
@@ -105,6 +118,26 @@ export default function LectureForm({ role, lecture, onClose, onSaved }) {
           지금 원본({lecture.pptxName}) 삭제
         </label>
       )}
+      <h3>다른 언어 자료 (선택)</h3>
+      <p className="study-hint">수강생이 강의 화면에서 언어를 골라 봅니다. 언어를 추가하려면 그 언어의 PDF가 필요하고, 쪽수는 한국어본과 같아야 합니다.</p>
+      {STUDY_LANGS.map(({ code, name }) => {
+        const saved = lecture?.langs?.[code];
+        return (
+          <details className="study-lang" key={code}>
+            <summary>{name}{saved ? ' (올려 둔 자료 있음)' : ''}</summary>
+            <FileDrop label={`${name} 슬라이드 PDF`} accept=".pdf,application/pdf" onFile={pickLang(code, 'slides')} />
+            <FileDrop label={`${name} 영상 MP4`} accept="video/mp4" onFile={pickLang(code, 'video')} />
+            <FileDrop label={`${name} 원본 PPTX`} accept=".pptx" onFile={pickLang(code, 'pptx')} />
+            {saved && (
+              <label className="study-check">
+                <input type="checkbox" checked={Boolean(removeLangs[code])}
+                  onChange={(e) => setRemoveLangs((all) => ({ ...all, [code]: e.target.checked }))} />
+                {name} 자료 모두 삭제
+              </label>
+            )}
+          </details>
+        );
+      })}
       {error && <p className="study-error" role="alert">{error}</p>}
       <div className="study-actions">
         <button type="submit" className="study-btn" disabled={busy}>

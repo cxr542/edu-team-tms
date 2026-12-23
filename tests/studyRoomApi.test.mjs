@@ -215,3 +215,16 @@ describe('study room dashboard for the learner', () => {
     expect(data.posts.map((p) => p.body).sort()).toEqual(['답', '질문']);
   });
 });
+
+describe('study room api language versions', () => {
+  it('accepts uploaded files for a language and rejects a reused file', async () => {
+    const id = await lecture();
+    const en = await upload('slides', 'en.pdf');
+    expect((await admin('saveLecture', { id, title: '개요', langs: { en: { slides: en, pages: 3 } } })).ok).toBe(true);
+    const [row] = (await yhkim('room')).data.lectures;
+    expect(row.langs.en.slidesId).toBe(en.storedId);
+    expect((await admin('saveLecture', { id, title: '개요', langs: { ja: { slides: en, pages: 3 } } })).status).toBe(400);
+    const zh = await upload('slides', 'zh.pdf');
+    expect((await admin('saveLecture', { id, title: '개요', langs: { ja: { slides: zh, pages: 3 }, zh: { slides: zh, pages: 3 } } })).status).toBe(400);
+  });
+});

@@ -44,10 +44,19 @@ export function createStudyApi(fetchFn) {
     return { storedId: fileId, name: file.name };
   }
 
-  async function saveLecture(role, input) {
-    const args = { ...input };
+  async function uploadSet(set) {
+    const args = { ...set };
     for (const kind of FILE_KEYS) {
       if (args[kind]) args[kind] = await upload(kind, args[kind]);
+    }
+    return args;
+  }
+
+  async function saveLecture(role, input) {
+    const args = await uploadSet(input);
+    if (input.langs) {
+      args.langs = {};
+      for (const [code, set] of Object.entries(input.langs)) args.langs[code] = set && (await uploadSet(set));
     }
     return call('saveLecture', args);
   }
