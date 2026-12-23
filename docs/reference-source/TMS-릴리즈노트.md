@@ -7,6 +7,11 @@
 
 ## 2026-12-23
 
+### [신규] feat(study-room): 과정 개설과 수강 신청
+
+- feat(study-room): 과정 개설과 수강 신청
+- PR #366: https://github.com/cxr542/edu-team-tms/pull/366
+
 ### [신규] feat(study-room): 학습실 전용 수강생 계정
 
 - feat(study-room): 학습실 전용 수강생 계정
