@@ -71,6 +71,15 @@ export const deleteCourse = serial(async (client, id) => {
   await drop(client, COURSES, String(id));
 });
 
+/** 삭제한 강의를 과정에서 뺀다. */
+export const removeLectureFromCourses = serial(async (client, lectureId) => {
+  for (const course of await listCourses(client)) {
+    if (course.lectureIds.includes(lectureId)) {
+      await put(client, COURSES, { ...course, lectureIds: course.lectureIds.filter((id) => id !== lectureId) });
+    }
+  }
+});
+
 const rowId = (courseId, userCode) => `${courseId}:${userCode}`;
 const findRow = (client, courseId, userCode) => one(client, ENROLLMENTS, rowId(courseId, userCode));
 
