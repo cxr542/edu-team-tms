@@ -1,0 +1,78 @@
+/**
+ * 학습실 화면이 쓰는 저장 객체. studyStore 와 같은 이름·인자를 받아 서버 API를 부른다.
+ * role 인자는 보내지 않는다. 역할은 서버가 요청에서 정한다.
+ */
+const ENDPOINT = '/api/study-room';
+const FILE_KEYS = ['slides', 'video', 'pptx'];
+
+export function createStudyApi(fetchFn) {
+  async function call(action, args = {}) {
+    let body;
+    try {
+      const res = await fetchFn(ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ action, args }),
+      });
+      body = await res.json();
+    } catch (cause) {
+      throw new Error('서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.', { cause });
+    }
+    if (!body.ok) throw new Error(body.message || '요청을 처리하지 못했습니다.');
+    return body.data;
+  }
+
+  // 쓰기는 순서대로 보낸다. 겹치면 진도처럼 읽고 고쳐 쓰는 기록이 빠진다.
+  let tail = Promise.resolve();
+  const serial = (fn) => (...args) => {
+    const run = tail.then(() => fn(...args));
+    tail = run.catch(() => {});
+    return run;
+  };
+  const write = (action, toArgs) => serial((role, ...rest) => call(action, toArgs(...rest)));
+
+  async function upload(kind, file) {
+    const info = { kind, name: file.name, size: file.size };
+    const { path, signedUrl } = await call('sign', info);
+    const form = new FormData();
+    form.append('cacheControl', '3600');
+    form.append('', file);
+    const res = await fetchFn(signedUrl, { method: 'PUT', headers: { 'x-upsert': 'false' }, body: form });
+    if (!res.ok) throw new Error('파일을 올리지 못했습니다. 크기(50MB 이하)와 연결 상태를 확인해 주세요.');
+    const { fileId } = await call('register', { ...info, path });
+    return { storedId: fileId, name: file.name };
+  }
+
+  async function saveLecture(role, input) {
+    const args = { ...input };
+    for (const kind of FILE_KEYS) {
+      if (args[kind]) args[kind] = await upload(kind, args[kind]);
+    }
+    return call('saveLecture', args);
+  }
+
+  async function getFile(id) {
+    const found = await call('fileUrl', { id });
+    if (!found) return undefined;
+    const res = await fetchFn(found.url);
+    if (!res.ok) throw new Error('파일을 불러오지 못했습니다.');
+    return { blob: await res.blob() };
+  }
+
+  return {
+    loadRoom: () => call('room'),
+    listPosts: (lectureId) => call('posts', { lectureId }),
+    getFile,
+    saveLecture: serial(saveLecture),
+    deleteLecture: write('deleteLecture', (id) => ({ id })),
+    markSeen: write('markSeen', (lectureId, page) => ({ lectureId, page })),
+    setDone: write('setDone', (lectureId, done) => ({ lectureId, done })),
+    addPost: write('addPost', (lectureId, body, parentId = null) => ({ lectureId, body, parentId })),
+    editPost: write('editPost', (id, body) => ({ id, body })),
+    deletePost: write('deletePost', (id) => ({ id })),
+    addLab: write('addLab', (input) => input),
+    editLab: write('editLab', (id, input) => ({ ...input, id })),
+    deleteLab: write('deleteLab', (id) => ({ id })),
+  };
+}

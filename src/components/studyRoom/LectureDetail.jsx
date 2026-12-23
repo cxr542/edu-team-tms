@@ -5,7 +5,7 @@ import PostList from './PostList.jsx';
 import SlideViewer from './SlideViewer.jsx';
 
 /** 저장된 파일을 읽어 { blob, url } 로 돌려준다. url 은 화면을 벗어나면 해제한다. */
-function useStoredFile(fileId) {
+function useStoredFile(fileId, onError) {
   const [file, setFile] = useState(null);
   useEffect(() => {
     let stale = false;
@@ -16,13 +16,15 @@ function useStoredFile(fileId) {
         if (stale || !row) return;
         url = URL.createObjectURL(row.blob);
         setFile({ blob: row.blob, url });
+      }, (err) => {
+        if (!stale) onError(err.message);
       });
     }
     return () => {
       stale = true;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [fileId]);
+  }, [fileId, onError]);
   return file;
 }
 
@@ -31,9 +33,9 @@ export default function LectureDetail({ role, lecture, progress, onBack, onEdit,
   const [page, setPage] = useState(() => Math.min(progress?.seen.at(-1) || 1, lecture.pages));
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState('');
-  const slides = useStoredFile(lecture.slidesId);
-  const video = useStoredFile(lecture.videoId);
-  const pptx = useStoredFile(lecture.pptxId);
+  const slides = useStoredFile(lecture.slidesId, setError);
+  const video = useStoredFile(lecture.videoId, setError);
+  const pptx = useStoredFile(lecture.pptxId, setError);
 
   const save = useCallback(
     async (work) => {

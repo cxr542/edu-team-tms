@@ -1,5 +1,5 @@
 /**
- * 학습실의 저장 규칙. 저장 방식은 backend 로 주입받는다(첫 버전은 IndexedDB).
+ * 학습실의 저장 규칙. 저장 방식은 backend 로 주입받는다(서버의 Supabase).
  * backend: get(store, key), getAll(store), batch([{ type, store, key, value }]) — batch 는 전부 성공하거나 전부 실패한다.
  */
 const DENIED = '권한이 없습니다.';
@@ -40,7 +40,7 @@ export function createStudyStore(backend, { now = () => Date.now(), newId = () =
     try {
       await backend.batch(ops);
     } catch (cause) {
-      throw new Error('저장하지 못했습니다. 브라우저의 저장 공간을 확인해 주세요.', { cause });
+      throw new Error('저장하지 못했습니다. 잠시 후 다시 시도해 주세요.', { cause });
     }
   };
 
@@ -61,7 +61,7 @@ export function createStudyStore(backend, { now = () => Date.now(), newId = () =
       if (file === undefined) return oldId || null;
       if (oldId) ops.push(del('files', oldId));
       if (!file) return null;
-      const id = newId();
+      const id = file.storedId || newId(); // 서버에 먼저 올린 파일은 그 ID를 쓴다
       ops.push(put('files', { id, blob: file, name: file.name || '' }));
       return id;
     };
@@ -93,8 +93,9 @@ export function createStudyStore(backend, { now = () => Date.now(), newId = () =
     requireAdmin(role);
     const row = await backend.get('lectures', id);
     if (!row) return;
-    const ops = [del('lectures', id)];
-    [row.slidesId, row.videoId, row.pptxId].filter(Boolean).forEach((f) => ops.push(del('files', f)));
+    // 파일을 먼저 지운다. 저장소 삭제가 실패하면 강의가 남아 다시 삭제할 수 있다.
+    const ops = [row.slidesId, row.videoId, row.pptxId].filter(Boolean).map((f) => del('files', f));
+    ops.push(del('lectures', id));
     for (const store of ['progress', 'posts']) {
       (await of(store, id)).forEach((r) => ops.push(del(store, r.id)));
     }

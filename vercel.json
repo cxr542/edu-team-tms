@@ -104,6 +104,10 @@
       "destination": "/api/announcements"
     },
     {
+      "source": "/api/study-room",
+      "destination": "/api/announcements"
+    },
+    {
       "source": "/api/csr-attachments",
       "destination": "/api/announcements"
     },

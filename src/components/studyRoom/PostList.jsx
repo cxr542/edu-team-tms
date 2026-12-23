@@ -39,7 +39,7 @@ export default function PostList({ role, lectureId }) {
   const [error, setError] = useState('');
 
   const reload = useCallback(
-    () => studyStore.listPosts(lectureId).then(setPosts, () => setError('글을 읽지 못했습니다.')),
+    () => studyStore.listPosts(lectureId).then(setPosts, (err) => setError(err.message)),
     [lectureId]
   );
   useEffect(() => {

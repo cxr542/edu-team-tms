@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { createStudyApi } from '../src/utils/studyApi.js';
+
+const reply = (data) => ({ json: async () => ({ ok: true, data }) });
+
+function fakeFetch(handlers = {}) {
+  const calls = [];
+  const fetchFn = async (url, options = {}) => {
+    if (url !== '/api/study-room') {
+      calls.push(options.method || 'GET');
+      return handlers.file?.(url, options) || { ok: true, blob: async () => new Blob(['x']) };
+    }
+    const { action, args } = JSON.parse(options.body);
+    calls.push(action);
+    return handlers[action] ? handlers[action](args) : reply(null);
+  };
+  return { fetchFn, calls };
+}
+
+const pdf = () => new File(['%PDF-'], 'a.pdf', { type: 'application/pdf' });
+const signed = () => reply({ path: 'p/slides.pdf', signedUrl: 'https://store/up' });
+
+describe('study api client', () => {
+  it('sends writes one at a time', async () => {
+    let release;
+    const { fetchFn, calls } = fakeFetch({ markSeen: () => new Promise((r) => (release = () => r(reply(null)))) });
+    const api = createStudyApi(fetchFn);
+    const a = api.markSeen({}, 'l', 1);
+    const b = api.markSeen({}, 'l', 2);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(calls).toHaveLength(1);
+    release();
+    await a;
+    await new Promise((r) => setTimeout(r, 0));
+    expect(calls).toHaveLength(2);
+    release();
+    await b;
+  });
+
+  it('uploads files before saving the lecture', async () => {
+    let saved;
+    const { fetchFn, calls } = fakeFetch({ sign: signed, register: () => reply({ fileId: 'f1' }), saveLecture: (args) => ((saved = args), reply('l1')) });
+    expect(await createStudyApi(fetchFn).saveLecture({}, { title: 't', pages: 2, slides: pdf(), video: null })).toBe('l1');
+    expect(calls).toEqual(['sign', 'PUT', 'register', 'saveLecture']);
+    expect(saved).toEqual({ title: 't', pages: 2, slides: { storedId: 'f1', name: 'a.pdf' }, video: null });
+  });
+
+  it('does not save the lecture when the upload fails', async () => {
+    const { fetchFn, calls } = fakeFetch({ sign: signed, file: () => ({ ok: false }) });
+    await expect(createStudyApi(fetchFn).saveLecture({}, { title: 't', slides: pdf() })).rejects.toThrow('파일을 올리지 못했습니다.');
+    expect(calls).toEqual(['sign', 'PUT']);
+  });
+
+  it('returns a stored file as a blob and shows the server message on refusal', async () => {
+    const ok = fakeFetch({ fileUrl: () => reply({ url: 'https://store/get' }) });
+    expect((await createStudyApi(ok.fetchFn).getFile('f1')).blob).toBeInstanceOf(Blob);
+    const no = fakeFetch({ room: () => ({ json: async () => ({ ok: false, message: '권한이 없습니다.' }) }) });
+    await expect(createStudyApi(no.fetchFn).loadRoom()).rejects.toThrow('권한이 없습니다.');
+  });
+});
