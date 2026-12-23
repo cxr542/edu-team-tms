@@ -63,6 +63,7 @@ export function createStudyApi(fetchFn) {
   return {
     login: (password) => call('login', { password }),
     loadRoom: () => call('room'),
+    loadDashboard: () => call('dashboard'),
     listPosts: (lectureId) => call('posts', { lectureId }),
     getLabHtml: (id) => call('labHtml', { id }),
     getFile,
