@@ -7,6 +7,11 @@
 
 ## 2026-12-23
 
+### [신규] feat(study-room): 학습실 전용 수강생 계정
+
+- feat(study-room): 학습실 전용 수강생 계정
+- PR #365: https://github.com/cxr542/edu-team-tms/pull/365
+
 ### [수정] fix(study-room): 추천 설명에서 목차 쪽과 번호 제거
 
 - fix(study-room): 추천 설명에서 목차 쪽과 번호 제거
