@@ -92,6 +92,11 @@ describe('vercel.json security headers', () => {
     }
   });
 
+  it('lets app routes play study-room videos stored in the browser', () => {
+    const appPolicy = headersFor('/yhkim').find((h) => h.key === CSP)?.value || '';
+    expect(directives(appPolicy)['media-src']).toEqual(["'self'", 'blob:']);
+  });
+
   it("allows index.html's inline script by hash on app routes", () => {
     const appPolicy = headersFor('/yhkim').find((h) => h.key === CSP)?.value || '';
     const scriptSrc = directives(appPolicy)['script-src'] || [];

@@ -82,7 +82,7 @@ export function makeFakeSupabase(seed = {}) {
         return { data: hit.map((r) => ({ ...r })), error: null };
       }
       if (st.op === 'upsert') {
-        const key = st.opts?.onConflict || pk[name];
+        const key = st.opts?.onConflict || pk[name] || 'id';
         for (const p of st.payload) {
           const cur = rows.find((r) => r[key] === p[key]);
           if (cur) Object.assign(cur, p);

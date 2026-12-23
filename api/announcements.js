@@ -21,6 +21,7 @@ import { handleLunchVisits } from '../server/api-utils/lunchVisits.js';
 import { handleReleaseNoteCheck } from '../server/api-utils/releaseNoteCheck.js';
 import { handleAnnouncementArchive } from '../server/api-utils/announcementArchive.js';
 import { handleCsrStaleCheck } from '../server/api-utils/csrStaleCheck.js';
+import { handleStudyRoom } from '../server/api-utils/studyRoom.js';
 
 const ANNOUNCEMENTS_TABLE = 'announcements';
 const COMMENTS_TABLE = 'announcement_comments';
@@ -549,6 +550,11 @@ export default async function handler(req, res) {
   // 읽기 전용 점검: Supabase 없이 동작하므로 service client 확인보다 먼저 분기한다.
   if (detectPathname(req).includes('/api/release-note-check')) {
     return handleReleaseNoteCheck(req, res);
+  }
+
+  // 학습실은 설정이 없어도 자기 문구로 답한다.
+  if (detectPathname(req).includes('/api/study-room')) {
+    return handleStudyRoom(req, res, getServiceClient());
   }
 
   const client = getServiceClient();

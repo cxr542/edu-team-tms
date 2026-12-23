@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { pdfjsAssets } from './scripts/vite-pdfjs-assets.mjs'
 import {
   announcementEngagementApiDevPlugin,
   academizerApiDevPlugin,
@@ -16,6 +17,7 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 export default defineConfig({
   base,
   plugins: [
+    pdfjsAssets(),
     react(),
     prodSnapshotReadProxyPlugin(),
     kakaoApiDevPlugin(),

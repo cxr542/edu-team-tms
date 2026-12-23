@@ -1,0 +1,202 @@
+/**
+ * 학습실의 저장 규칙. 저장 방식은 backend 로 주입받는다(서버의 Supabase).
+ * backend: get(store, key), getAll(store), batch([{ type, store, key, value }]) — batch 는 순서대로 실행하며, 트랜잭션이 아닐 수 있다.
+ */
+const DENIED = '권한이 없습니다.';
+
+export function statusOf(progress, pages) {
+  if (progress?.done) return '완료';
+  const seen = progress?.seen?.length || 0;
+  return seen ? `${seen} / ${pages}` : '시작 전';
+}
+
+function requireAdmin(role) {
+  if (!role?.isAdmin) throw new Error(DENIED);
+}
+
+function requireUser(role) {
+  if (!role?.userCode) throw new Error(DENIED);
+}
+
+function requireText(value, label) {
+  const text = String(value || '').trim();
+  if (!text) throw new Error(`${label} 입력해 주세요.`);
+  return text;
+}
+
+const put = (store, value) => ({ type: 'put', store, key: value.id, value });
+const del = (store, key) => ({ type: 'delete', store, key });
+
+export function createStudyStore(backend, { now = () => Date.now(), newId = () => crypto.randomUUID() } = {}) {
+  // 읽고 고쳐 쓰는 작업이 겹치면 기록이 사라지므로 쓰기는 한 번에 하나씩 처리한다.
+  let tail = Promise.resolve();
+  const serial = (fn) => (...args) => {
+    const run = tail.then(() => fn(...args));
+    tail = run.catch(() => {});
+    return run;
+  };
+
+  const commit = async (ops) => {
+    try {
+      await backend.batch(ops);
+    } catch (cause) {
+      throw new Error('저장하지 못했습니다. 잠시 후 다시 시도해 주세요.', { cause });
+    }
+  };
+
+  const of = async (store, lectureId) => (await backend.getAll(store)).filter((r) => r.lectureId === lectureId);
+  const oldestFirst = (rows) => rows.sort((a, b) => a.createdAt - b.createdAt);
+  const progressId = (lectureId, userCode) => `${lectureId}:${userCode}`;
+
+  async function saveLecture(role, input) {
+    requireAdmin(role);
+    const title = requireText(input.title, '제목을');
+    const before = input.id ? await backend.get('lectures', input.id) : null;
+    if (input.id && !before) throw new Error('강의를 찾을 수 없습니다.');
+    if (!before && !input.slides) throw new Error('슬라이드 PDF를 올려 주세요.');
+
+    const ops = [];
+    const obsolete = []; // 새 상태를 저장한 뒤에 지운다. 중간에 실패해도 기존 파일이 남는다.
+    // undefined: 그대로 둔다. null: 지운다. 파일: 바꾼다.
+    const replaceFile = (file, oldId) => {
+      if (file === undefined) return oldId || null;
+      if (oldId) obsolete.push(del('files', oldId));
+      if (!file) return null;
+      const id = file.storedId || newId(); // 서버에 먼저 올린 파일은 그 ID를 쓴다
+      ops.push(put('files', { id, blob: file, name: file.name || '' }));
+      return id;
+    };
+
+    const row = {
+      id: before?.id || newId(),
+      title,
+      description: String(input.description || '').trim(),
+      pages: input.slides ? input.pages : before.pages,
+      slidesId: replaceFile(input.slides || undefined, before?.slidesId),
+      videoId: replaceFile(input.video, before?.videoId),
+      pptxId: replaceFile(input.pptx, before?.pptxId),
+      pptxName: input.pptx === undefined ? before?.pptxName || '' : input.pptx?.name || '',
+      syntheticVoice: Boolean(input.syntheticVoice),
+      createdAt: before?.createdAt ?? now(),
+    };
+    ops.push(put('lectures', row));
+
+    if (before && input.slides) {
+      for (const p of await of('progress', row.id)) {
+        ops.push(put('progress', { ...p, seen: p.seen.filter((n) => n <= row.pages), done: false }));
+      }
+    }
+    await commit([...ops, ...obsolete]);
+    return row.id;
+  }
+
+  async function deleteLecture(role, id) {
+    requireAdmin(role);
+    const row = await backend.get('lectures', id);
+    if (!row) return;
+    // 파일을 먼저 지운다. 저장소 삭제가 실패하면 강의가 남아 다시 삭제할 수 있다.
+    const ops = [row.slidesId, row.videoId, row.pptxId].filter(Boolean).map((f) => del('files', f));
+    ops.push(del('lectures', id));
+    for (const store of ['progress', 'posts']) {
+      (await of(store, id)).forEach((r) => ops.push(del(store, r.id)));
+    }
+    await commit(ops);
+  }
+
+  async function updateProgress(role, lectureId, change) {
+    requireUser(role);
+    if (role.isAdmin) return; // 관리자는 학습 진도를 남기지 않는다
+    const lecture = await backend.get('lectures', lectureId);
+    if (!lecture) return;
+    const id = progressId(lectureId, role.userCode);
+    const current = (await backend.get('progress', id)) || { id, lectureId, userCode: role.userCode, seen: [], done: false };
+    const next = change(current, lecture);
+    if (next) await commit([put('progress', next)]);
+  }
+
+  const markSeen = (role, lectureId, page) =>
+    updateProgress(role, lectureId, (p, lecture) => {
+      if (!Number.isInteger(page) || page < 1 || page > lecture.pages || p.seen.includes(page)) return null;
+      return { ...p, seen: [...p.seen, page].sort((a, b) => a - b) };
+    });
+
+  const setDone = (role, lectureId, done) => updateProgress(role, lectureId, (p) => ({ ...p, done: Boolean(done) }));
+
+  async function addPost(role, lectureId, body, parentId = null) {
+    requireUser(role);
+    const text = requireText(body, '내용을');
+    if (!(await backend.get('lectures', lectureId))) throw new Error('강의를 찾을 수 없습니다.');
+    if (parentId) {
+      const parent = await backend.get('posts', parentId);
+      if (!parent || parent.lectureId !== lectureId || parent.parentId) throw new Error('답글을 달 수 없는 글입니다.');
+    }
+    const post = { id: newId(), lectureId, parentId, userCode: role.userCode, body: text, createdAt: now() };
+    await commit([put('posts', post)]);
+    return post.id;
+  }
+
+  async function editPost(role, id, body) {
+    requireUser(role);
+    const post = await backend.get('posts', id);
+    if (!post || post.userCode !== role.userCode) throw new Error(DENIED);
+    await commit([put('posts', { ...post, body: requireText(body, '내용을') })]);
+  }
+
+  async function deletePost(role, id) {
+    requireUser(role);
+    const post = await backend.get('posts', id);
+    if (!post) return;
+    if (!role.isAdmin && post.userCode !== role.userCode) throw new Error(DENIED);
+    const replies = (await of('posts', post.lectureId)).filter((r) => r.parentId === id);
+    await commit([del('posts', id), ...replies.map((r) => del('posts', r.id))]);
+  }
+
+  function labItem(input) {
+    const title = requireText(input.title, '제목을');
+    const html = input.html || null;
+    const url = String(input.url || '').trim() || null;
+    if (Boolean(html) === Boolean(url)) throw new Error('HTML 파일과 링크 중 하나만 넣어 주세요.');
+    if (url && !/^https?:\/\//i.test(url)) throw new Error('http 또는 https 주소만 넣을 수 있습니다.');
+    return { title, description: String(input.description || '').trim(), html, url };
+  }
+
+  async function addLab(role, input) {
+    requireAdmin(role);
+    const item = { id: newId(), ...labItem(input), createdAt: now() };
+    await commit([put('lab', item)]);
+    return item.id;
+  }
+
+  async function editLab(role, id, input) {
+    requireAdmin(role);
+    const before = await backend.get('lab', id);
+    if (!before) throw new Error('실험을 찾을 수 없습니다.');
+    // 파일도 링크도 새로 주지 않으면 지금 내용을 그대로 둔다.
+    const changed = input.html || String(input.url || '').trim();
+    const item = labItem(changed ? input : { ...input, html: before.html, url: before.url });
+    await commit([put('lab', { ...item, id, createdAt: before.createdAt })]);
+  }
+
+  async function deleteLab(role, id) {
+    requireAdmin(role);
+    await commit([del('lab', id)]);
+  }
+
+  return {
+    saveLecture: serial(saveLecture),
+    deleteLecture: serial(deleteLecture),
+    markSeen: serial(markSeen),
+    setDone: serial(setDone),
+    addPost: serial(addPost),
+    editPost: serial(editPost),
+    deletePost: serial(deletePost),
+    addLab: serial(addLab),
+    editLab: serial(editLab),
+    deleteLab: serial(deleteLab),
+    listLectures: async () => oldestFirst(await backend.getAll('lectures')),
+    listPosts: async (lectureId) => oldestFirst(await of('posts', lectureId)),
+    listLab: async () => oldestFirst(await backend.getAll('lab')),
+    getFile: (id) => backend.get('files', id),
+    getProgress: (lectureId, userCode) => backend.get('progress', progressId(lectureId, userCode)),
+  };
+}

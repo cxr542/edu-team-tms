@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ExternalLink,
   Presentation,
+  BookOpenCheck,
   CheckCircle,
   Eye,
   FileSpreadsheet,
@@ -251,6 +252,7 @@ export default function AppShell({
     journal: Calendar,
     competency: Award,
     academizer: Presentation,
+    'study-room': BookOpenCheck,
     'cloud-chatbot': MessageCircle,
     kpi: BarChart3,
     'kpi-report': PieChart,
@@ -417,6 +419,7 @@ export default function AppShell({
                       {navBtn('meeting-minutes', ClipboardList)}
                       {navBtn('kanban', Trello)}
                       {navBtn('academizer', Presentation)}
+                      {navBtn('study-room', BookOpenCheck)}
                     </NavGroup>
                   )}
                   {showMemberWorkNav && (

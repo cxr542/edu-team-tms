@@ -149,6 +149,7 @@ export function announcementEngagementApiDevPlugin() {
         else if (path === '/api/csr-requests') handler = announcementsHandler;
         else if (path === '/api/kpi-approvals') handler = announcementsHandler;
         else if (path === '/api/csr-attachments') handler = announcementsHandler;
+        else if (path === '/api/study-room') handler = announcementsHandler;
         else {
           next();
           return;

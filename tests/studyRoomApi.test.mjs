@@ -1,0 +1,190 @@
+import { randomUUID } from 'node:crypto';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createAdminSessionCookie } from '../server/api-utils/adminSession.js';
+import { resetLoginThrottleMemory } from '../server/api-utils/adminLoginThrottle.js';
+import { handleStudyRoom } from '../server/api-utils/studyRoom.js';
+import { createLearnerCookie } from '../server/api-utils/studySession.js';
+import { makeFakeStudySupabase } from './helpers/fakeStudySupabase.mjs';
+
+const ORIGIN = 'https://edu-team-tms-ten.vercel.app';
+let db;
+beforeEach(() => {
+  process.env.TMS_ADMIN_GATE_PASSWORD = randomUUID();
+  process.env.TMS_ADMIN_SESSION_SECRET = randomUUID();
+  process.env.TMS_STUDY_PASSWORD_YHKIM = randomUUID();
+  resetLoginThrottleMemory();
+  db = makeFakeStudySupabase();
+});
+
+const cookie = () => createAdminSessionCookie().split(';')[0];
+async function call(path, action, args = {}, { session = true, client = db, origin = ORIGIN } = {}) {
+  const res = { headers: {}, setHeader(k, v) { this.headers[k] = v; }, end(b) { this.body = JSON.parse(b); } };
+  const own = path.startsWith('/yhkim') ? createLearnerCookie('yhkim').split(';')[0] : cookie();
+  const headers = { referer: `${origin}${path}`, ...(session ? { cookie: own } : {}) };
+  await handleStudyRoom({ method: 'POST', headers, body: { action, args } }, res, client);
+  return { status: res.statusCode, ...res.body };
+}
+const admin = (action, args, o) => call('/admin?module=study-room', action, args, o);
+const yhkim = (action, args, o) => call('/yhkim?module=study-room', action, args, o);
+
+async function upload(kind, name, size = 10) {
+  const signed = await admin('sign', { kind, name, size });
+  db.objects.set(signed.data.path, size);
+  const done = await admin('register', { kind, name, size, path: signed.data.path });
+  return { storedId: done.data.fileId, name };
+}
+async function lecture() {
+  const slides = await upload('slides', '강의.pdf');
+  return (await admin('saveLecture', { title: '개요', pages: 3, slides })).data;
+}
+
+describe('study room api access', () => {
+  it('says when the store is not configured', async () => {
+    const res = await admin('room', {}, { client: null });
+    expect([res.status, res.message]).toEqual([501, '학습실 저장소가 설정되지 않았습니다.']);
+  });
+
+  it('refuses outsiders, other members and requests without a session, without touching the store', async () => {
+    expect((await call('/wschoi', 'room')).status).toBe(403);
+    expect((await call('/?member=A', 'room')).status).toBe(403);
+    expect((await admin('room', {}, { origin: 'https://evil.example' })).status).toBe(403);
+    expect((await admin('room', {}, { session: false })).status).toBe(401);
+    expect((await yhkim('room', {}, { session: false })).status).toBe(401);
+    expect(db.log).toHaveLength(0);
+  });
+
+  it('lets yhkim learn but not manage, and ignores a role sent in the body', async () => {
+    const id = await lecture();
+    expect((await yhkim('markSeen', { lectureId: id, page: 2 })).ok).toBe(true);
+    expect((await yhkim('addPost', { lectureId: id, body: '질문' })).ok).toBe(true);
+    const room = await yhkim('room');
+    expect(room.data.progress[`${id}:A`].seen).toEqual([2]);
+    expect((await yhkim('posts', { lectureId: id })).data[0].userCode).toBe('A');
+    expect((await yhkim('deleteLecture', { id, role: { isAdmin: true } })).status).toBe(403);
+    expect((await yhkim('sign', { kind: 'slides', name: 'a.pdf', size: 1 })).status).toBe(403);
+  });
+});
+
+describe('study room api files', () => {
+  it('checks kind and size before signing and the stored object before registering', async () => {
+    expect((await admin('sign', { kind: 'video', name: 'a.mp4', size: 52428801 })).status).toBe(400);
+    expect((await admin('sign', { kind: 'slides', name: 'a.exe', size: 1 })).status).toBe(400);
+    const signed = await admin('sign', { kind: 'slides', name: '한글 자료.pdf', size: 10 });
+    expect(signed.data.path).toMatch(/^[0-9a-f-]{36}\/slides\.pdf$/);
+    const args = { kind: 'slides', name: '한글 자료.pdf', size: 10, path: signed.data.path };
+    expect((await admin('register', args)).status).toBe(409);
+    db.objects.set(signed.data.path, 9);
+    expect((await admin('register', args)).status).toBe(409);
+    db.objects.set(signed.data.path, 10);
+    expect((await admin('register', args)).data.fileId).toBeTruthy();
+  });
+
+  it('refuses a file that is unknown, of the wrong kind or already used', async () => {
+    const slides = await upload('slides', 'a.pdf');
+    await admin('saveLecture', { title: '개요', pages: 3, slides });
+    expect((await admin('saveLecture', { title: '둘', pages: 3, slides })).status).toBe(400);
+    expect((await admin('saveLecture', { title: '셋', pages: 3, slides: { storedId: 'nope' } })).status).toBe(400);
+    const video = await upload('video', 'a.mp4');
+    expect((await admin('saveLecture', { title: '넷', pages: 3, slides: video })).status).toBe(400);
+    const fresh = await upload('slides', 'b.pdf');
+    expect((await admin('saveLecture', { title: '다섯', pages: 0, slides: fresh })).status).toBe(400);
+  });
+
+  it('removes stored objects when a video is replaced and when the lecture is deleted', async () => {
+    const id = await lecture();
+    const first = await upload('video', 'v1.mp4');
+    await admin('saveLecture', { id, title: '개요', video: first });
+    expect(db.objects.size).toBe(2);
+    await admin('saveLecture', { id, title: '개요', video: await upload('video', 'v2.mp4') });
+    expect(db.objects.size).toBe(2);
+    await admin('deleteLecture', { id });
+    expect(db.objects.size).toBe(0);
+    expect(db.tables.study_files).toHaveLength(0);
+  });
+
+  it('gives a temporary address for a stored file', async () => {
+    const slides = await upload('slides', 'a.pdf');
+    const res = await yhkim('fileUrl', { id: slides.storedId });
+    expect(res.data.url).toMatch(/^https:\/\/store\/get\/.+\/slides\.pdf$/);
+  });
+
+  it('keeps the row and hides the reason when storage removal fails', async () => {
+    const id = await lecture();
+    db.storage.failRemove = true;
+    const res = await admin('deleteLecture', { id });
+    expect([res.status, res.message]).toEqual([500, '학습실 자료를 처리하지 못했습니다.']);
+    expect(db.tables.study_files).toHaveLength(1);
+    expect(db.tables.study_lectures).toHaveLength(1); // 다시 삭제할 수 있다
+  });
+
+  it('rejects oversized lab html and unknown actions', async () => {
+    expect((await admin('addLab', { title: '큰', html: 'a'.repeat(1024 * 1024 + 1) })).status).toBe(400);
+    expect((await admin('nothing')).status).toBe(400);
+  });
+});
+
+describe('study room api review fixes', () => {
+  it('keeps the old slides when saving the lecture fails during a replace', async () => {
+    const id = await lecture();
+    const oldPath = db.tables.study_files[0].data.path;
+    const next = await upload('slides', 'b.pdf');
+    const from = db.from;
+    db.from = (name) => {
+      const q = from(name);
+      if (name === 'study_lectures') q.upsert = () => ({ then: (r) => r({ data: null, error: { message: 'down' } }) });
+      return q;
+    };
+    const res = await admin('saveLecture', { id, title: '개요', pages: 3, slides: next }, { client: { from: db.from, storage: db.storage } });
+    expect(res.status).toBe(500);
+    expect(db.objects.has(oldPath)).toBe(true);
+  });
+
+  it('leaves lab html out of the room and serves it one lab at a time', async () => {
+    const labId = (await admin('addLab', { title: '실험', html: '<p>hi</p>' })).data;
+    const [item] = (await yhkim('room')).data.lab;
+    expect([item.html, item.hasHtml]).toEqual([undefined, true]);
+    expect((await yhkim('labHtml', { id: labId })).data).toBe('<p>hi</p>');
+    expect((await call('/wschoi', 'labHtml', { id: labId })).status).toBe(403);
+  });
+});
+
+describe('study room learner login', () => {
+  async function raw(path, action, args = {}, cookieValue) {
+    const res = { headers: {}, setHeader(k, v) { this.headers[k] = v; }, end(b) { this.body = JSON.parse(b); } };
+    const headers = { referer: `${ORIGIN}${path}`, ...(cookieValue ? { cookie: cookieValue } : {}) };
+    await handleStudyRoom({ method: 'POST', headers, body: { action, args } }, res, db);
+    return { status: res.statusCode, setCookie: res.headers['Set-Cookie'], ...res.body };
+  }
+  const login = (password, path = '/yhkim') => raw(path, 'login', { password });
+  const pair = (setCookie) => setCookie.split(';')[0];
+
+  it('does not accept the admin session on the learner page, or the reverse', async () => {
+    const asAdmin = await raw('/yhkim', 'room', {}, cookie());
+    expect([asAdmin.status, asAdmin.code]).toEqual([401, 'learner-login']);
+    const learner = pair((await login(process.env.TMS_STUDY_PASSWORD_YHKIM)).setCookie);
+    expect((await raw('/yhkim', 'room', {}, learner)).ok).toBe(true);
+    expect((await raw('/admin', 'room', {}, learner)).status).toBe(401);
+  });
+
+  it('issues an HttpOnly cookie only for the right password on the yhkim page', async () => {
+    const good = process.env.TMS_STUDY_PASSWORD_YHKIM;
+    expect((await login('wrong')).status).toBe(401);
+    expect((await login(process.env.TMS_ADMIN_GATE_PASSWORD)).status).toBe(401);
+    expect((await login(good, '/wschoi')).status).toBe(403);
+    const ok = await login(good);
+    expect(ok.setCookie).toMatch(/^tms-study-session=.+HttpOnly; SameSite=Lax/);
+  });
+
+  it('ends the session when the password changes', async () => {
+    const learner = pair((await login(process.env.TMS_STUDY_PASSWORD_YHKIM)).setCookie);
+    process.env.TMS_STUDY_PASSWORD_YHKIM = randomUUID();
+    expect((await raw('/yhkim', 'room', {}, learner)).status).toBe(401);
+  });
+
+  it('locks after five wrong passwords and says when none is configured', async () => {
+    for (let i = 0; i < 5; i += 1) await login('wrong');
+    expect((await login(process.env.TMS_STUDY_PASSWORD_YHKIM)).status).toBe(429);
+    delete process.env.TMS_STUDY_PASSWORD_YHKIM;
+    expect((await login('x')).status).toBe(501);
+  });
+});
