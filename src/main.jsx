@@ -1,6 +1,8 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
+import StudyEntry from './pages/StudyEntry.jsx'
+import { isStudyOnlyPath } from './utils/studyEntry.js'
 import { initFontSizePreference } from './constants/fontSizePreference.js'
 import {
   migrateLegacyAppUrlIfNeeded,
@@ -51,6 +53,10 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <App />
+    {isStudyOnlyPath(window.location.pathname) ? (
+      <StudyEntry />
+    ) : (
+      <App />
+    )}
   </React.StrictMode>,
 )

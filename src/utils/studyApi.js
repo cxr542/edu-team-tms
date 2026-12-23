@@ -6,6 +6,8 @@ const ENDPOINT = '/api/study-room';
 const FILE_KEYS = ['slides', 'video', 'pptx'];
 
 export function createStudyApi(fetchFn) {
+  const signedOut = new Set();
+
   async function call(action, args = {}) {
     let body;
     try {
@@ -19,7 +21,11 @@ export function createStudyApi(fetchFn) {
     } catch (cause) {
       throw new Error('서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.', { cause });
     }
-    if (!body.ok) throw Object.assign(new Error(body.message || '요청을 처리하지 못했습니다.'), { code: body.code });
+    if (!body.ok) {
+      // 로그인 실패는 로그인 화면이 직접 보여 준다.
+      if (body.code === 'learner-login' && action !== 'login') signedOut.forEach((fn) => fn());
+      throw Object.assign(new Error(body.message || '요청을 처리하지 못했습니다.'), { code: body.code });
+    }
     return body.data;
   }
 
@@ -70,7 +76,16 @@ export function createStudyApi(fetchFn) {
   }
 
   return {
-    login: (password) => call('login', { password }),
+    login: (loginId, password) => call('login', { loginId, password }),
+    logout: () => call('logout'),
+    onSignedOut(fn) {
+      signedOut.add(fn);
+      return () => signedOut.delete(fn);
+    },
+    listUsers: () => call('users'),
+    addUser: (input) => call('addUser', input),
+    setUserPassword: (id, password) => call('setUserPassword', { id, password }),
+    setUserActive: (id, active) => call('setUserActive', { id, active }),
     loadRoom: () => call('room'),
     loadDashboard: () => call('dashboard'),
     listPosts: (lectureId) => call('posts', { lectureId }),

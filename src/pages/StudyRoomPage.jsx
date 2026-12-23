@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useStudyRoom } from '../hooks/useStudyRoom.js';
 import Dashboard from '../components/studyRoom/Dashboard.jsx';
 import LabPanel from '../components/studyRoom/LabPanel.jsx';
@@ -6,27 +6,54 @@ import LectureDetail from '../components/studyRoom/LectureDetail.jsx';
 import LectureForm from '../components/studyRoom/LectureForm.jsx';
 import LectureList from '../components/studyRoom/LectureList.jsx';
 import LearnerLogin from '../components/studyRoom/LearnerLogin.jsx';
+import UserPanel from '../components/studyRoom/UserPanel.jsx';
 
-function StudyRoom({ role: { isAdmin, userCode } }) {
+function StudyRoom({ role: { isAdmin, userCode: routeCode } }) {
+  const { loading, error, needsLogin, lectures, lab, progress, me, names, learners, reload, logout } = useStudyRoom();
+  // 수강생의 학습 기록은 주소가 아니라 로그인한 계정에 쌓인다.
+  const userCode = isAdmin ? routeCode : me?.userCode;
   const role = useMemo(() => ({ isAdmin, userCode }), [isAdmin, userCode]);
-  const { loading, error, needsLogin, lectures, lab, progress, reload } = useStudyRoom();
+  const [logoutError, setLogoutError] = useState('');
   const [view, setView] = useState({ name: 'dashboard' });
   const current = lectures.find((l) => l.id === view.id);
   const toList = () => setView({ name: 'list' });
 
+  // 다음에 로그인한 사람이 앞사람이 보던 화면에 들어가지 않게 한다.
+  useEffect(() => {
+    if (needsLogin) setView({ name: 'dashboard' });
+  }, [needsLogin]);
+
   if (loading) return <p>불러오는 중입니다.</p>;
   if (needsLogin) return <LearnerLogin onDone={reload} />;
 
+  const onLogout = async () => {
+    setLogoutError('');
+    try {
+      await logout();
+    } catch (err) {
+      setLogoutError(err.message);
+    }
+  };
+
   return (
     <>
-      {error && <p className="study-error" role="alert">{error}</p>}
+      {(error || logoutError) && <p className="study-error" role="alert">{error || logoutError}</p>}
+      {!isAdmin && me && (
+        <div className="study-actions study-account">
+          <span>{me.name}</span>
+          <button type="button" className="study-btn study-btn--ghost" onClick={onLogout}>로그아웃</button>
+        </div>
+      )}
       <div className="study-tabs" role="group" aria-label="학습실 구분">
         <button type="button" aria-pressed={view.name === 'dashboard'} onClick={() => setView({ name: 'dashboard' })}>{isAdmin ? '현황' : '내 현황'}</button>
-        <button type="button" aria-pressed={view.name !== 'lab' && view.name !== 'dashboard'} onClick={toList}>강의</button>
+        <button type="button" aria-pressed={!['lab', 'dashboard', 'users'].includes(view.name)} onClick={toList}>강의</button>
         <button type="button" aria-pressed={view.name === 'lab'} onClick={() => setView({ name: 'lab' })}>실험실</button>
+        {isAdmin && <button type="button" aria-pressed={view.name === 'users'} onClick={() => setView({ name: 'users' })}>수강생</button>}
       </div>
       {view.name === 'lab' ? (
         <LabPanel role={role} items={lab} onChanged={reload} />
+      ) : view.name === 'users' && role.isAdmin ? (
+        <UserPanel onChanged={reload} />
       ) : view.name === 'dashboard' ? (
         <Dashboard role={role} onOpen={(id) => setView({ name: 'lecture', id })} />
       ) : view.name === 'form' && role.isAdmin ? (
@@ -42,6 +69,7 @@ function StudyRoom({ role: { isAdmin, userCode } }) {
           role={role}
           lecture={current}
           progress={progress[`${current.id}:${role.userCode}`]}
+          names={names}
           onBack={toList}
           onEdit={() => setView({ name: 'form', id: current.id })}
           onChanged={reload}
@@ -51,6 +79,7 @@ function StudyRoom({ role: { isAdmin, userCode } }) {
           role={role}
           lectures={lectures}
           progress={progress}
+          learners={learners}
           onOpen={(id) => setView({ name: 'lecture', id })}
           onNew={() => setView({ name: 'form' })}
         />
@@ -63,7 +92,7 @@ export default function StudyRoomPage({ role }) {
   return (
     <main className="study-room">
       <h1>학습실</h1>
-      {role ? <StudyRoom key={`${role.isAdmin}:${role.userCode}`} role={role} /> : <p>관리자 또는 구성원 주소로 접속해 주세요.</p>}
+      {role ? <StudyRoom key={`${role.isAdmin}:${role.userCode || ''}`} role={role} /> : <p>관리자 또는 구성원 주소로 접속해 주세요.</p>}
     </main>
   );
 }

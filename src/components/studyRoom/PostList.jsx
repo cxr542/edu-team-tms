@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { findKpiMember } from '../../constants/kpiMembers.js';
 import { studyStore } from '../../hooks/useStudyRoom.js';
 import { STUDY_ADMIN_CODE } from '../../utils/studyRoomAccess.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
@@ -23,6 +22,7 @@ function PostForm({ label, initial = '', submitLabel, onSubmit, onCancel }) {
         {label}
         <textarea rows="3" value={body} onChange={(e) => setBody(e.target.value)} required />
       </label>
+      <p className="study-hint">다른 수강생도 볼 수 있습니다.</p>
       {error && <p className="study-error" role="alert">{error}</p>}
       <div className="study-actions">
         <button type="submit" className="study-btn">{submitLabel}</button>
@@ -32,7 +32,7 @@ function PostForm({ label, initial = '', submitLabel, onSubmit, onCancel }) {
   );
 }
 
-export default function PostList({ role, lectureId }) {
+export default function PostList({ role, lectureId, names }) {
   const [posts, setPosts] = useState([]);
   const [open, setOpen] = useState(null); // { id, mode: 'reply' | 'edit' }
   const [removing, setRemoving] = useState(null);
@@ -58,7 +58,7 @@ export default function PostList({ role, lectureId }) {
     return (
       <div className="study-post" key={post.id}>
         <p>
-          <strong>{post.userCode === STUDY_ADMIN_CODE ? '관리자' : findKpiMember(post.userCode)?.displayName || post.userCode}</strong>{' '}
+          <strong>{post.userCode === STUDY_ADMIN_CODE ? '관리자' : names[post.userCode] || post.userCode}</strong>{' '}
           <span className="study-hint">{new Date(post.createdAt).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' })}</span>
         </p>
         {editing ? (

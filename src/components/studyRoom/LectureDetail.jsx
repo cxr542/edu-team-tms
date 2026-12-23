@@ -33,7 +33,7 @@ function useStoredFile(fileId, onError) {
   return file;
 }
 
-export default function LectureDetail({ role, lecture, progress, onBack, onEdit, onChanged }) {
+export default function LectureDetail({ role, lecture, progress, names, onBack, onEdit, onChanged }) {
   const [tab, setTab] = useState('slides');
   const [page, setPage] = useState(() => Math.min(progress?.seen.at(-1) || 1, lecture.pages));
   const [confirming, setConfirming] = useState(false);
@@ -113,7 +113,7 @@ export default function LectureDetail({ role, lecture, progress, onBack, onEdit,
             </p>
           )}
         </div>
-        <PostList role={role} lectureId={lecture.id} />
+        <PostList role={role} lectureId={lecture.id} names={names} />
       </div>
       {confirming && (
         <ConfirmDialog title="강의를 삭제할까요?" message="파일, 진도, 질문·메모가 함께 삭제됩니다." confirmLabel="삭제"

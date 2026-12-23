@@ -1,17 +1,14 @@
 /**
- * 학습실 수강생 로그인. 관리자 로그인과 별개의 비밀번호·쿠키를 쓴다.
- * 수강생을 늘릴 때는 LEARNERS 에 주소를 더하고 TMS_STUDY_PASSWORD_<주소> 환경변수를 넣는다.
+ * 학습실 수강생 로그인 쿠키. 관리자 로그인과 별개의 쿠키를 쓴다.
+ * 계정은 studyAccounts.js 가 관리하고, 서버는 요청마다 계정을 다시 읽어 쿠키를 확인한다.
  */
 import crypto from 'node:crypto';
 
-export const LEARNERS = { yhkim: 'A' };
 const COOKIE = 'tms-study-session';
 const TTL_MS = 12 * 60 * 60 * 1000;
 
-const env = (name) => String(process.env[name] || '').trim();
-const passwordOf = (slug) => (Object.hasOwn(LEARNERS, slug) ? env(`TMS_STUDY_PASSWORD_${slug.toUpperCase()}`) : '');
-
-export const isLearnerLoginConfigured = (slug) => Boolean(passwordOf(slug) && env('TMS_ADMIN_SESSION_SECRET'));
+const secret = () => String(process.env.TMS_ADMIN_SESSION_SECRET || '').trim();
+export const isLearnerLoginConfigured = () => Boolean(secret());
 
 function same(a, b) {
   const left = Buffer.from(String(a));
@@ -19,28 +16,31 @@ function same(a, b) {
   return left.length === right.length && crypto.timingSafeEqual(left, right);
 }
 
-export function verifyLearnerPassword(slug, input) {
-  return isLearnerLoginConfigured(slug) && same(input || '', passwordOf(slug));
-}
+// 비밀번호 해시와 중지한 때를 서명에 넣으므로, 비밀번호를 바꾸거나 중지하면 기존 로그인이 끝난다.
+const sign = (account, expiresAt) =>
+  crypto.createHmac('sha256', secret()).update(`study:${account.id}:${expiresAt}:${account.passwordHash}:${account.stoppedAt || ''}`).digest('base64url');
 
-// 비밀번호를 서명에 넣으므로 비밀번호를 바꾸면 기존 로그인이 끝난다.
-const sign = (slug, expiresAt) =>
-  crypto
-    .createHmac('sha256', env('TMS_ADMIN_SESSION_SECRET'))
-    .update(`study:${slug}:${expiresAt}:${passwordOf(slug)}`)
-    .digest('base64url');
-
-export function createLearnerCookie(slug) {
-  if (!isLearnerLoginConfigured(slug)) return null;
-  const expiresAt = Date.now() + TTL_MS;
+const cookieText = (value, maxAge) => {
   const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
-  return `${COOKIE}=${slug}.${expiresAt}.${sign(slug, expiresAt)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${TTL_MS / 1000}${secure}`;
+  return `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
+};
+
+export function createLearnerCookie(account) {
+  if (!isLearnerLoginConfigured() || !account) return null;
+  const expiresAt = Date.now() + TTL_MS;
+  return cookieText(`${account.id}.${expiresAt}.${sign(account, expiresAt)}`, TTL_MS / 1000);
 }
 
-export function hasLearnerSession(req, slug) {
-  if (!isLearnerLoginConfigured(slug)) return false;
+export const clearLearnerCookie = () => cookieText('', 0);
+
+/** 쿠키에 적힌 값. 아직 믿을 수 없으므로 계정을 읽은 뒤 isValidLearnerSession 으로 확인한다. */
+export function readLearnerCookie(req) {
   const raw = String(req?.headers?.cookie || '').match(new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]*)`))?.[1] || '';
-  const [owner, expiresAt, signature] = raw.split('.');
-  if (owner !== slug || !signature || !(Number(expiresAt) > Date.now())) return false;
-  return same(signature, sign(slug, expiresAt));
+  const [id, expiresAt, signature] = raw.split('.');
+  return id && signature && Number(expiresAt) > Date.now() ? { id, expiresAt, signature } : null;
+}
+
+export function isValidLearnerSession(session, account) {
+  if (!isLearnerLoginConfigured() || !session || !account?.active || account.id !== session.id) return false;
+  return same(session.signature, sign(account, session.expiresAt));
 }

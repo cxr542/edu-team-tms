@@ -2,11 +2,10 @@
  * 학습실 API. POST { action, args } 하나로 받는다. 저장 규칙은 화면과 같은 studyStore 를 쓰고,
  * 역할은 요청에서 서버가 정한다(본문의 role 은 쓰지 않는다).
  *
- * 관리자는 관리자 로그인, 수강생(/yhkim)은 수강생 전용 비밀번호(studySession.js)로 확인한다.
+ * 관리자는 관리자 로그인, 수강생(/study, /yhkim)은 학습실 계정(studyAccounts.js)으로 확인한다.
  * 주소(Referer)만으로는 누구나 흉내 낼 수 있어 둘 다 서명된 쿠키가 있어야 한다.
  */
 import { randomUUID } from 'node:crypto';
-import { TEAM_KPI_MEMBERS } from '../../src/constants/kpiMembers.js';
 import { createStudyStore } from '../../src/utils/studyStore.js';
 import { lectureFileIds, STUDY_LANGS } from '../../src/utils/studyLangs.js';
 import { STUDY_ADMIN_CODE } from '../../src/utils/studyRoomAccess.js';
@@ -16,7 +15,11 @@ import { readJsonBody } from './announcementEngagement.js';
 import { isAllowedPublishOrigin } from './publishOrigin.js';
 import { isAdminRouteReferer } from './requestScope.js';
 import { createSupabaseStudyBackend, STUDY_BUCKET } from './studyBackend.js';
-import { createLearnerCookie, hasLearnerSession, isLearnerLoginConfigured, LEARNERS, verifyLearnerPassword } from './studySession.js';
+import {
+  checkPassword, createAccount, getAccount, listAccounts, normalizeLoginId,
+  setAccountActive, setAccountPassword, userCodeOf,
+} from './studyAccounts.js';
+import { clearLearnerCookie, createLearnerCookie, isLearnerLoginConfigured, isValidLearnerSession, readLearnerCookie } from './studySession.js';
 
 const MAX_BYTES = 50 * 1024 * 1024;
 const MAX_HTML = 1024 * 1024;
@@ -25,6 +28,8 @@ const URL_SECONDS = 3600;
 const KINDS = { slides: 'pdf', video: 'mp4', pptx: 'pptx' };
 const PATH_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(slides\.pdf|video\.mp4|pptx\.pptx)$/;
 const DENIED = '권한이 없습니다.';
+const LEARNER_PAGES = ['study', 'yhkim'];
+const LOGIN_FAILED = '아이디 또는 비밀번호가 올바르지 않습니다.';
 
 const stores = new WeakMap();
 function storeFor(client) {
@@ -58,24 +63,24 @@ function resolvePage(req) {
   if (!isAllowedPublishOrigin(referer)) throw new Refused(403, DENIED);
   if (isAdminRouteReferer(req)) return { isAdmin: true };
   const slug = new URL(referer).pathname.split('/')[1];
-  if (!Object.hasOwn(LEARNERS, slug)) throw new Refused(403, DENIED);
-  return { isAdmin: false, slug };
+  if (!LEARNER_PAGES.includes(slug)) throw new Refused(403, DENIED);
+  return { isAdmin: false };
 }
 
-function resolveRole(req) {
-  const page = resolvePage(req);
-  if (page.isAdmin) {
+async function resolveRole(req, client) {
+  if (resolvePage(req).isAdmin) {
     if (!canUseAdminWrite(req)) throw new Refused(401, '관리자 화면(/admin)에서 로그인한 뒤 다시 열어 주세요.');
-    return { isAdmin: true, userCode: STUDY_ADMIN_CODE };
+    return { isAdmin: true, userCode: STUDY_ADMIN_CODE, name: '관리자' };
   }
-  if (!hasLearnerSession(req, page.slug)) throw new Refused(401, '수강생 비밀번호로 로그인해 주세요.', 'learner-login');
-  return { isAdmin: false, userCode: LEARNERS[page.slug] };
+  const session = readLearnerCookie(req);
+  const account = session && (await getAccount(client, session.id));
+  if (!isValidLearnerSession(session, account)) throw new Refused(401, '아이디와 비밀번호로 로그인해 주세요.', 'learner-login');
+  return { isAdmin: false, userCode: userCodeOf(account.id), name: account.name };
 }
 
-async function learnerLogin(req, res, args) {
-  const page = resolvePage(req);
-  if (page.isAdmin) throw new Refused(403, DENIED);
-  if (!isLearnerLoginConfigured(page.slug)) throw new Refused(501, '수강생 비밀번호가 설정되지 않았습니다.');
+async function learnerLogin(req, res, client, args) {
+  if (resolvePage(req).isAdmin) throw new Refused(403, DENIED);
+  if (!isLearnerLoginConfigured()) throw new Refused(501, '수강생 로그인이 설정되지 않았습니다.');
   // 관리자 로그인과 실패 횟수를 따로 센다. 수강생 로그인 성공이 관리자 쪽 횟수를 지우지 않게 한다.
   const attempt = { headers: { 'x-forwarded-for': `study:${clientIp(req)}` } };
   const gate = await checkLoginAllowed(attempt);
@@ -83,10 +88,20 @@ async function learnerLogin(req, res, args) {
     res.setHeader('Retry-After', String(gate.retryAfterSec));
     throw new Refused(429, `로그인 시도가 너무 많습니다. ${Math.ceil(gate.retryAfterSec / 60)}분 뒤 다시 시도해 주세요.`);
   }
-  const ok = verifyLearnerPassword(page.slug, args.password);
-  await recordLoginResult(attempt, ok);
-  if (!ok) throw new Refused(401, '비밀번호가 올바르지 않습니다.', 'learner-login');
-  res.setHeader('Set-Cookie', createLearnerCookie(page.slug));
+  const account = await getAccount(client, normalizeLoginId(args.loginId));
+  const ok = checkPassword(args.password, account?.passwordHash) && account.active;
+  // 성공은 기록하지 않는다. 기록하면 실패 횟수가 지워져, 자기 계정 로그인을 섞어 남의 비밀번호를 계속 시도할 수 있다.
+  if (!ok) {
+    await recordLoginResult(attempt, false);
+    throw new Refused(401, LOGIN_FAILED, 'learner-login');
+  }
+  res.setHeader('Set-Cookie', createLearnerCookie(account));
+  return json(res, 200, { ok: true, data: null });
+}
+
+function learnerLogout(req, res) {
+  if (resolvePage(req).isAdmin) throw new Refused(403, DENIED);
+  res.setHeader('Set-Cookie', clearLearnerCookie());
   return json(res, 200, { ok: true, data: null });
 }
 
@@ -156,25 +171,68 @@ function labInput(args) {
   return args;
 }
 
+/**
+ * 이름·수강생 목록용 계정. 관리자 화면은 study_users 테이블을 만들기 전에도 열려야 하므로
+ * 읽지 못하면 빈 목록으로 계속한다.
+ */
+async function accountsFor(client, role) {
+  try {
+    return await listAccounts(client);
+  } catch (err) {
+    if (!role.isAdmin) throw err;
+    console.error('[study-room] accounts unavailable:', err.message);
+    return [];
+  }
+}
+
+const namesOf = (accounts) => Object.fromEntries(accounts.map((a) => [a.userCode, a.name]));
+
 const ACTIONS = {
-  async room({ store, backend }) {
-    const [lectures, lab, rows] = await Promise.all([store.listLectures(), store.listLab(), backend.getAll('progress')]);
-    const codes = new Set(TEAM_KPI_MEMBERS.map((m) => m.code));
+  async room({ store, backend, client }, role) {
+    const [lectures, lab, rows, accounts] = await Promise.all([store.listLectures(), store.listLab(), backend.getAll('progress'), accountsFor(client, role)]);
+    const codes = new Set(role.isAdmin ? accounts.map((a) => a.userCode) : [role.userCode]);
     const progress = Object.fromEntries(rows.filter((p) => codes.has(p.userCode)).map((p) => [p.id, p]));
+    const learners = role.isAdmin
+      ? accounts.filter((a) => a.active).map((a) => ({ code: a.userCode, name: a.name }))
+      : [{ code: role.userCode, name: role.name }];
     // 실험 HTML은 크기 때문에 목록에 싣지 않고 열 때 하나씩 내려준다(함수 응답 한도 약 4.5MB).
-    return { lectures, lab: lab.map(({ html, ...item }) => ({ ...item, hasHtml: Boolean(html) })), progress };
+    return {
+      lectures,
+      lab: lab.map(({ html, ...item }) => ({ ...item, hasHtml: Boolean(html) })),
+      progress,
+      me: { userCode: role.userCode, name: role.name },
+      names: namesOf(accounts),
+      learners,
+    };
   },
   // 수강생에게는 본인 진도와 본인 글, 그 글에 달린 답글만 보낸다.
-  async dashboard({ store, backend }, role) {
-    const [lectures, rows, all] = await Promise.all([store.listLectures(), backend.getAll('progress'), backend.getAll('posts')]);
+  async dashboard({ store, backend, client }, role) {
+    const [lectures, rows, all, accounts] = await Promise.all([store.listLectures(), backend.getAll('progress'), backend.getAll('posts'), accountsFor(client, role)]);
     const mine = new Set(all.filter((p) => p.userCode === role.userCode).map((p) => p.id));
     const visible = (p) => role.isAdmin || p.userCode === role.userCode;
     return {
-      learners: role.isAdmin ? Object.values(LEARNERS) : [role.userCode],
+      learners: role.isAdmin ? accounts.filter((a) => a.active).map((a) => a.userCode) : [role.userCode],
+      names: namesOf(accounts),
       lectures,
       progress: Object.fromEntries(rows.filter(visible).map((p) => [p.id, p])),
       posts: all.filter((p) => visible(p) || mine.has(p.parentId)),
     };
+  },
+  users({ client }, role) {
+    requireAdmin(role);
+    return listAccounts(client);
+  },
+  async addUser({ client }, role, a) {
+    requireAdmin(role);
+    await createAccount(client, a);
+  },
+  async setUserPassword({ client }, role, a) {
+    requireAdmin(role);
+    await setAccountPassword(client, a.id, a.password);
+  },
+  async setUserActive({ client }, role, a) {
+    requireAdmin(role);
+    await setAccountActive(client, a.id, a.active);
   },
   posts: ({ store }, role, a) => store.listPosts(a.lectureId),
   labHtml: async ({ backend }, role, a) => (await backend.get('lab', String(a.id)))?.html || null,
@@ -231,8 +289,9 @@ export async function handleStudyRoom(req, res, client) {
   try {
     const body = await readJsonBody(req);
     const action = body?.action;
-    if (action === 'login') return await learnerLogin(req, res, body.args || {});
-    const role = resolveRole(req);
+    if (action === 'login') return await learnerLogin(req, res, client, body.args || {});
+    if (action === 'logout') return learnerLogout(req, res);
+    const role = await resolveRole(req, client);
     if (!Object.hasOwn(ACTIONS, action)) return fail(res, 400, '요청이 올바르지 않습니다.');
     const data = await ACTIONS[action]({ ...storeFor(client), client }, role, body.args || {});
     return json(res, 200, { ok: true, data: data ?? null });

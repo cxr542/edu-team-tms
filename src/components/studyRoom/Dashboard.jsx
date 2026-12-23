@@ -1,10 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { findKpiMember } from '../../constants/kpiMembers.js';
 import { studyStore } from '../../hooks/useStudyRoom.js';
 import { summarize } from '../../utils/studyDashboard.js';
 import { statusOf } from '../../utils/studyStore.js';
 
-const nameOf = (code) => findKpiMember(code)?.displayName || code;
 const dayOf = (at) => (at ? new Date(at).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' }) : '기록 없음');
 
 function Table({ head, rows }) {
@@ -99,6 +97,7 @@ export default function Dashboard({ role, onOpen }) {
   if (!data) return <p>불러오는 중입니다.</p>;
   if (!role.isAdmin) return <MyDashboard data={data} raw={data.raw} code={role.userCode} onOpen={onOpen} />;
   const { totals, learners, lectures, unanswered } = data;
+  const nameOf = (code) => data.raw.names[code] || code;
 
   return (
     <>
