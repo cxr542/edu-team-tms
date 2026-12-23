@@ -60,3 +60,27 @@ describe('study api client', () => {
     await expect(createStudyApi(locked.fetchFn).loadRoom()).rejects.toMatchObject({ code: 'learner-login' });
   });
 });
+
+describe('study api accounts', () => {
+  it('logs in with an id and sends the account actions', async () => {
+    const seen = [];
+    const api = createStudyApi(async (url, options) => {
+      seen.push(JSON.parse(options.body));
+      return reply(null);
+    });
+    await api.login('test01', 'pw');
+    await api.logout();
+    await api.listUsers();
+    await api.addUser({ loginId: 'a', name: 'b', password: 'c' });
+    await api.setUserPassword('a', 'n');
+    await api.setUserActive('a', false);
+    expect(seen.map((c) => [c.action, c.args])).toEqual([
+      ['login', { loginId: 'test01', password: 'pw' }],
+      ['logout', {}],
+      ['users', {}],
+      ['addUser', { loginId: 'a', name: 'b', password: 'c' }],
+      ['setUserPassword', { id: 'a', password: 'n' }],
+      ['setUserActive', { id: 'a', active: false }],
+    ]);
+  });
+});

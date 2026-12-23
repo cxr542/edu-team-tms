@@ -70,7 +70,12 @@ export function createStudyApi(fetchFn) {
   }
 
   return {
-    login: (password) => call('login', { password }),
+    login: (loginId, password) => call('login', { loginId, password }),
+    logout: () => call('logout'),
+    listUsers: () => call('users'),
+    addUser: (input) => call('addUser', input),
+    setUserPassword: (id, password) => call('setUserPassword', { id, password }),
+    setUserActive: (id, active) => call('setUserActive', { id, active }),
     loadRoom: () => call('room'),
     loadDashboard: () => call('dashboard'),
     listPosts: (lectureId) => call('posts', { lectureId }),
