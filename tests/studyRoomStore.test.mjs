@@ -15,7 +15,7 @@ function memoryBackend() {
   };
 }
 
-const admin = { isAdmin: true, userCode: 'A' };
+const admin = { isAdmin: true, userCode: 'admin' };
 const member = { isAdmin: false, userCode: 'B' };
 const other = { isAdmin: false, userCode: 'C' };
 const pdf = () => new Blob(['%PDF-'], { type: 'application/pdf' });
@@ -37,6 +37,16 @@ describe('statusOf', () => {
 });
 
 describe('study store', () => {
+  it('records no learning progress for the admin, only for members', async () => {
+    const { store, lecture } = setup();
+    const id = await lecture();
+    await store.markSeen(admin, id, 1);
+    await store.setDone(admin, id, true);
+    expect(await store.getProgress(id, 'admin')).toBeFalsy();
+    await store.markSeen(member, id, 1);
+    expect((await store.getProgress(id, 'B')).seen).toEqual([1]);
+  });
+
   it('member cannot save or delete lecture or lab', async () => {
     const { store, lecture } = setup();
     const id = await lecture();

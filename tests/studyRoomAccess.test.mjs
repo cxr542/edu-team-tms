@@ -7,7 +7,7 @@ import { DEFAULT_NAV_LABELS } from '../src/constants/navLabels.js';
 
 describe('study room role', () => {
   it('gives admin on /admin, member on member routes, nothing on public', () => {
-    expect(resolveStudyRoomRole({ scope: 'admin', memberCode: 'B' })).toEqual({ isAdmin: true, userCode: 'A' });
+    expect(resolveStudyRoomRole({ scope: 'admin', memberCode: 'B' })).toEqual({ isAdmin: true, userCode: 'admin' });
     expect(resolveStudyRoomRole({ scope: 'user', memberCode: 'B' })).toEqual({ isAdmin: false, userCode: 'B' });
     expect(resolveStudyRoomRole({ scope: 'public', memberCode: null })).toBeNull();
   });

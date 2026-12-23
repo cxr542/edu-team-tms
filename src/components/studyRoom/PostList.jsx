@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { findKpiMember } from '../../constants/kpiMembers.js';
 import { studyStore } from '../../hooks/useStudyRoom.js';
+import { STUDY_ADMIN_CODE } from '../../utils/studyRoomAccess.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
 
 function PostForm({ label, initial = '', submitLabel, onSubmit, onCancel }) {
@@ -57,7 +58,7 @@ export default function PostList({ role, lectureId }) {
     return (
       <div className="study-post" key={post.id}>
         <p>
-          <strong>{findKpiMember(post.userCode)?.displayName || post.userCode}</strong>{' '}
+          <strong>{post.userCode === STUDY_ADMIN_CODE ? '관리자' : findKpiMember(post.userCode)?.displayName || post.userCode}</strong>{' '}
           <span className="study-hint">{new Date(post.createdAt).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' })}</span>
         </p>
         {editing ? (

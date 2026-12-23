@@ -103,6 +103,7 @@ export function createStudyStore(backend, { now = () => Date.now(), newId = () =
 
   async function updateProgress(role, lectureId, change) {
     requireUser(role);
+    if (role.isAdmin) return; // 관리자는 학습 진도를 남기지 않는다
     const lecture = await backend.get('lectures', lectureId);
     if (!lecture) return;
     const id = progressId(lectureId, role.userCode);

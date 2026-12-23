@@ -63,15 +63,16 @@ export default function LectureDetail({ role, lecture, progress, onBack, onEdit,
           <p className="study-hint">{lecture.description}</p>
         </div>
         <div className="study-actions">
-          {role.isAdmin && (
+          {role.isAdmin ? (
             <>
               <button type="button" className="study-btn study-btn--ghost" onClick={onEdit}>수정</button>
               <button type="button" className="study-btn study-btn--ghost" onClick={() => setConfirming(true)}>삭제</button>
             </>
+          ) : (
+            <button type="button" className="study-btn" onClick={() => save(() => studyStore.setDone(role, lecture.id, !progress?.done))}>
+              {progress?.done ? '완료 해제' : '완료로 표시'}
+            </button>
           )}
-          <button type="button" className="study-btn" onClick={() => save(() => studyStore.setDone(role, lecture.id, !progress?.done))}>
-            {progress?.done ? '완료 해제' : '완료로 표시'}
-          </button>
         </div>
       </div>
       {error && <p className="study-error" role="alert">{error}</p>}
