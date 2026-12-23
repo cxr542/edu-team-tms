@@ -102,6 +102,8 @@ export function canAccessTeamModule(access, module) {
   if (isLeaderOnlyModule(module)) return Boolean(access?.isAdmin);
   if (isExperimentalModule(module)) return Boolean(access?.isAdmin);
   if (access?.isMemberScope) {
+    // 학습실은 시험 운영 중이라 구성원 주소 가운데 yhkim 에만 연다.
+    if (module === 'study-room') return access.scopedMember === TEAM_LEADER_MEMBER_CODE;
     if (module === 'competency' && !canUseCompetencyPilot(access)) return false;
     return isMemberWorkModule(module) || isTeamCommonModule(module);
   }

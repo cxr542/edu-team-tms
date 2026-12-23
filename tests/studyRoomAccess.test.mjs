@@ -14,10 +14,21 @@ describe('study room role', () => {
 });
 
 describe('study room module', () => {
-  it('is routable, open to members, and listed in the menu', () => {
+  it('is routable and listed in the menu', () => {
     expect(resolveAppModuleId('study-room')).toBe('study-room');
-    expect(canAccessTeamModule({ isAdmin: false, isMemberScope: true, scopedMember: 'B' }, 'study-room')).toBe(true);
     expect(NAV_GROUP_DEFAULT_ORDER.common).toContain('study-room');
     expect(DEFAULT_NAV_LABELS['study-room']).toBe('학습실');
+  });
+});
+
+describe('study room trial access', () => {
+  const member = (scopedMember) => ({ isAdmin: false, isMemberScope: true, scopedMember });
+
+  it('is open to the admin and yhkim only', () => {
+    expect(canAccessTeamModule({ isAdmin: true, isMemberScope: false }, 'study-room')).toBe(true);
+    expect(canAccessTeamModule(member('A'), 'study-room')).toBe(true);
+    expect(canAccessTeamModule(member('B'), 'study-room')).toBe(false);
+    expect(canAccessTeamModule(member('C'), 'study-room')).toBe(false);
+    expect(canAccessTeamModule(member('B'), 'ledger')).toBe(true);
   });
 });
