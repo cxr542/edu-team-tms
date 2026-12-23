@@ -7,6 +7,11 @@
 
 ## 2026-12-23
 
+### [신규] feat(study-room): 슬라이드 크게 보기
+
+- feat(study-room): 슬라이드 크게 보기
+- PR #367: https://github.com/cxr542/edu-team-tms/pull/367
+
 ### [신규] feat(study-room): 과정 개설과 수강 신청
 
 - feat(study-room): 과정 개설과 수강 신청
