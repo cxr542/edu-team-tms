@@ -7,6 +7,11 @@
 
 ## 2026-12-23
 
+### [신규] feat(study-room): 팀 학습실 메뉴 추가
+
+- feat(study-room): 팀 학습실 메뉴 추가
+- PR #361: https://github.com/cxr542/edu-team-tms/pull/361
+
 ### [기타] test(csr): pin the clock in the stale-request API test
 
 - test(csr): pin the clock in the stale-request API test
