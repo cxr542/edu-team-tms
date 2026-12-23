@@ -6,9 +6,10 @@ import LectureDetail from '../components/studyRoom/LectureDetail.jsx';
 import LectureForm from '../components/studyRoom/LectureForm.jsx';
 import LectureList from '../components/studyRoom/LectureList.jsx';
 import LearnerLogin from '../components/studyRoom/LearnerLogin.jsx';
+import UserPanel from '../components/studyRoom/UserPanel.jsx';
 
 function StudyRoom({ role: { isAdmin, userCode: routeCode } }) {
-  const { loading, error, needsLogin, lectures, lab, progress, me, reload } = useStudyRoom();
+  const { loading, error, needsLogin, lectures, lab, progress, me, names, learners, reload } = useStudyRoom();
   // 수강생의 학습 기록은 주소가 아니라 로그인한 계정에 쌓인다.
   const userCode = isAdmin ? routeCode : me?.userCode;
   const role = useMemo(() => ({ isAdmin, userCode }), [isAdmin, userCode]);
@@ -42,11 +43,14 @@ function StudyRoom({ role: { isAdmin, userCode: routeCode } }) {
       )}
       <div className="study-tabs" role="group" aria-label="학습실 구분">
         <button type="button" aria-pressed={view.name === 'dashboard'} onClick={() => setView({ name: 'dashboard' })}>{isAdmin ? '현황' : '내 현황'}</button>
-        <button type="button" aria-pressed={view.name !== 'lab' && view.name !== 'dashboard'} onClick={toList}>강의</button>
+        <button type="button" aria-pressed={!['lab', 'dashboard', 'users'].includes(view.name)} onClick={toList}>강의</button>
         <button type="button" aria-pressed={view.name === 'lab'} onClick={() => setView({ name: 'lab' })}>실험실</button>
+        {isAdmin && <button type="button" aria-pressed={view.name === 'users'} onClick={() => setView({ name: 'users' })}>수강생</button>}
       </div>
       {view.name === 'lab' ? (
         <LabPanel role={role} items={lab} onChanged={reload} />
+      ) : view.name === 'users' && role.isAdmin ? (
+        <UserPanel onChanged={reload} />
       ) : view.name === 'dashboard' ? (
         <Dashboard role={role} onOpen={(id) => setView({ name: 'lecture', id })} />
       ) : view.name === 'form' && role.isAdmin ? (
@@ -62,6 +66,7 @@ function StudyRoom({ role: { isAdmin, userCode: routeCode } }) {
           role={role}
           lecture={current}
           progress={progress[`${current.id}:${role.userCode}`]}
+          names={names}
           onBack={toList}
           onEdit={() => setView({ name: 'form', id: current.id })}
           onChanged={reload}
@@ -71,6 +76,7 @@ function StudyRoom({ role: { isAdmin, userCode: routeCode } }) {
           role={role}
           lectures={lectures}
           progress={progress}
+          learners={learners}
           onOpen={(id) => setView({ name: 'lecture', id })}
           onNew={() => setView({ name: 'form' })}
         />

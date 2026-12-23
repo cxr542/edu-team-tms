@@ -1,9 +1,10 @@
 import React from 'react';
-import { TEAM_KPI_MEMBERS } from '../../constants/kpiMembers.js';
 import { STUDY_LANGS } from '../../utils/studyLangs.js';
 import { statusOf } from '../../utils/studyStore.js';
 
-export default function LectureList({ role, lectures, progress, onOpen, onNew }) {
+export default function LectureList({ role, lectures, progress, learners, onOpen, onNew }) {
+  // 관리자는 수강생별, 수강생은 본인 상태만 본다.
+  const columns = role.isAdmin ? learners : [{ code: role.userCode, name: '내 상태' }];
   const resume = lectures.find((l) => {
     const p = progress[`${l.id}:${role.userCode}`];
     return p?.seen.length && !p.done;
@@ -35,8 +36,8 @@ export default function LectureList({ role, lectures, progress, onOpen, onNew })
               <tr>
                 <th scope="col">강의</th>
                 <th scope="col">분량</th>
-                {TEAM_KPI_MEMBERS.map((m) => (
-                  <th scope="col" key={m.code}>{m.displayName}</th>
+                {columns.map((m) => (
+                  <th scope="col" key={m.code}>{m.name}</th>
                 ))}
               </tr>
             </thead>
@@ -47,7 +48,7 @@ export default function LectureList({ role, lectures, progress, onOpen, onNew })
                     <button type="button" className="study-link" onClick={() => onOpen(l.id)}>{l.title}</button>
                   </td>
                   <td>{l.pages}쪽{l.videoId ? ' · 영상' : ''}{STUDY_LANGS.filter((x) => l.langs?.[x.code]).map((x) => ` · ${x.name}`)}</td>
-                  {TEAM_KPI_MEMBERS.map((m) => (
+                  {columns.map((m) => (
                     <td key={m.code}>{statusOf(progress[`${l.id}:${m.code}`], l.pages)}</td>
                   ))}
                 </tr>
