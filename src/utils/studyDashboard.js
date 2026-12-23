@@ -12,6 +12,18 @@ export function summarize({ learners, lectures, progress, posts }) {
     .map((p) => ({ ...p, title: lectures.find((l) => l.id === p.lectureId)?.title || '' }))
     .sort((a, b) => a.createdAt - b.createdAt);
 
+  const questions = new Map(posts.filter((p) => !p.parentId && learners.includes(p.userCode)).map((p) => [p.id, p]));
+  const replies = posts
+    .filter((p) => p.userCode === STUDY_ADMIN_CODE && questions.has(p.parentId))
+    .map((p) => ({ ...p, question: questions.get(p.parentId).body, title: lectures.find((l) => l.id === p.lectureId)?.title || '' }))
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .slice(0, 5);
+
+  // 수강생 본인 화면에서 이어 볼 강의: 보던 것이 먼저, 없으면 아직 안 끝낸 첫 강의.
+  const open = lectures.filter((l) => !of(l.id, learners[0])?.done);
+  const resume = open.find((l) => of(l.id, learners[0])?.seen?.length) || open[0];
+  const next = resume ? { id: resume.id, title: resume.title } : null;
+
   const byLearner = learners.map((code) => {
     const rows = lectures.map((l) => of(l.id, code));
     return {
@@ -41,5 +53,7 @@ export function summarize({ learners, lectures, progress, posts }) {
     learners: byLearner,
     lectures: byLecture,
     unanswered,
+    replies,
+    next,
   };
 }

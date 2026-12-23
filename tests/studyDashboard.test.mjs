@@ -22,6 +22,12 @@ describe('summarize', () => {
     expect(result.lectures.map((l) => [l.id, l.done, l.percent, l.posts])).toEqual([['x', 0, 25, 3], ['y', 1, 100, 0]]);
   });
 
+  it('lists admin replies newest first and points to the lecture to continue', () => {
+    expect(result.replies.map((r) => [r.id, r.title, r.question])).toEqual([['r1', '개요', 'q1']]);
+    expect(result.next).toEqual({ id: 'x', title: '개요' });
+    expect(summarize({ learners: ['A'], lectures: [lectures[1]], progress, posts: [] }).next).toBeNull();
+  });
+
   it('shows zeros before there is anything to count', () => {
     expect(summarize({ learners: ['A'], lectures: [], progress: {}, posts: [] }).totals.percent).toBe(0);
   });

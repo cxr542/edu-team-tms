@@ -10,7 +10,7 @@ import LearnerLogin from '../components/studyRoom/LearnerLogin.jsx';
 function StudyRoom({ role: { isAdmin, userCode } }) {
   const role = useMemo(() => ({ isAdmin, userCode }), [isAdmin, userCode]);
   const { loading, error, needsLogin, lectures, lab, progress, reload } = useStudyRoom();
-  const [view, setView] = useState({ name: 'list' });
+  const [view, setView] = useState({ name: 'dashboard' });
   const current = lectures.find((l) => l.id === view.id);
   const toList = () => setView({ name: 'list' });
 
@@ -21,14 +21,14 @@ function StudyRoom({ role: { isAdmin, userCode } }) {
     <>
       {error && <p className="study-error" role="alert">{error}</p>}
       <div className="study-tabs" role="group" aria-label="학습실 구분">
+        <button type="button" aria-pressed={view.name === 'dashboard'} onClick={() => setView({ name: 'dashboard' })}>{isAdmin ? '현황' : '내 현황'}</button>
         <button type="button" aria-pressed={view.name !== 'lab' && view.name !== 'dashboard'} onClick={toList}>강의</button>
         <button type="button" aria-pressed={view.name === 'lab'} onClick={() => setView({ name: 'lab' })}>실험실</button>
-        {isAdmin && <button type="button" aria-pressed={view.name === 'dashboard'} onClick={() => setView({ name: 'dashboard' })}>현황</button>}
       </div>
       {view.name === 'lab' ? (
         <LabPanel role={role} items={lab} onChanged={reload} />
-      ) : view.name === 'dashboard' && role.isAdmin ? (
-        <Dashboard onOpen={(id) => setView({ name: 'lecture', id })} />
+      ) : view.name === 'dashboard' ? (
+        <Dashboard role={role} onOpen={(id) => setView({ name: 'lecture', id })} />
       ) : view.name === 'form' && role.isAdmin ? (
         <LectureForm
           role={role}

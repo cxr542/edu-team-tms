@@ -143,10 +143,17 @@ const ACTIONS = {
     // 실험 HTML은 크기 때문에 목록에 싣지 않고 열 때 하나씩 내려준다(함수 응답 한도 약 4.5MB).
     return { lectures, lab: lab.map(({ html, ...item }) => ({ ...item, hasHtml: Boolean(html) })), progress };
   },
+  // 수강생에게는 본인 진도와 본인 글, 그 글에 달린 답글만 보낸다.
   async dashboard({ store, backend }, role) {
-    requireAdmin(role);
-    const [lectures, rows, posts] = await Promise.all([store.listLectures(), backend.getAll('progress'), backend.getAll('posts')]);
-    return { learners: Object.values(LEARNERS), lectures, progress: Object.fromEntries(rows.map((p) => [p.id, p])), posts };
+    const [lectures, rows, all] = await Promise.all([store.listLectures(), backend.getAll('progress'), backend.getAll('posts')]);
+    const mine = new Set(all.filter((p) => p.userCode === role.userCode).map((p) => p.id));
+    const visible = (p) => role.isAdmin || p.userCode === role.userCode;
+    return {
+      learners: role.isAdmin ? Object.values(LEARNERS) : [role.userCode],
+      lectures,
+      progress: Object.fromEntries(rows.filter(visible).map((p) => [p.id, p])),
+      posts: all.filter((p) => visible(p) || mine.has(p.parentId)),
+    };
   },
   posts: ({ store }, role, a) => store.listPosts(a.lectureId),
   labHtml: async ({ backend }, role, a) => (await backend.get('lab', String(a.id)))?.html || null,

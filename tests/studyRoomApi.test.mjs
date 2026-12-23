@@ -198,6 +198,20 @@ describe('study room dashboard', () => {
     expect(data.learners).toEqual(['A']);
     expect(data.progress[`${id}:A`].updatedAt).toBeGreaterThan(0);
     expect(data.posts.map((p) => p.body)).toEqual(['질문']);
-    expect((await yhkim('dashboard')).status).toBe(403);
+  });
+});
+
+describe('study room dashboard for the learner', () => {
+  it('holds only their own progress, posts and the replies to them', async () => {
+    const id = await lecture();
+    await yhkim('markSeen', { lectureId: id, page: 1 });
+    const mine = (await yhkim('addPost', { lectureId: id, body: '질문' })).data;
+    await admin('addPost', { lectureId: id, body: '답', parentId: mine });
+    await admin('addPost', { lectureId: id, body: '공지' });
+    db.tables.study_progress.push({ id: `${id}:B`, data: { id: `${id}:B`, lectureId: id, userCode: 'B', seen: [1] } });
+    const { data } = await yhkim('dashboard');
+    expect(data.learners).toEqual(['A']);
+    expect(Object.keys(data.progress)).toEqual([`${id}:A`]);
+    expect(data.posts.map((p) => p.body).sort()).toEqual(['답', '질문']);
   });
 });
