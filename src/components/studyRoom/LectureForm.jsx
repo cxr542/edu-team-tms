@@ -70,12 +70,13 @@ export default function LectureForm({ role, lecture, onClose, onSaved }) {
       onDrop={(e) => e.preventDefault()}
     >
       <h2>{lecture ? '강의를 수정해 주세요.' : '강의를 올려 주세요.'}</h2>
+      <p className="study-hint">올린 파일은 수강생의 강의 화면에 아래 설명대로 보입니다. 파일은 각각 50MB까지입니다.</p>
       <FileDrop
         label={`슬라이드 PDF ${lecture ? '(바꿀 때만)' : '(필수)'}`}
         accept=".pdf,application/pdf"
         onFile={pickSlides}
         required={!lecture}
-        hint="PowerPoint에서 PDF로 내보낸 파일을 올려 주세요. 바꾸면 완료 표시가 해제됩니다."
+        hint="「슬라이드」 탭에서 한 장씩 넘겨 보며, 본 쪽수가 진도로 기록됩니다. PowerPoint에서 PDF로 내보내 올려 주세요. 바꾸면 완료 표시가 해제됩니다."
       />
       <label>
         제목
@@ -86,7 +87,7 @@ export default function LectureForm({ role, lecture, onClose, onSaved }) {
         <textarea rows="2" value={description} onChange={(e) => setDescription(e.target.value)} />
       </label>
       <p className="study-hint" role="status">{suggested ? 'PDF 내용으로 빈 제목·설명을 추천했습니다. 확인하고 고쳐 주세요.' : ''}</p>
-      <FileDrop label="영상 MP4 (선택)" accept="video/mp4" onFile={pick('video')} />
+      <FileDrop label="영상 MP4 (선택)" accept="video/mp4" onFile={pick('video')} hint="「영상」 탭이 생기고 그 화면에서 재생합니다. 영상 시청은 진도에 반영되지 않습니다." />
       {lecture?.videoId && (
         <label className="study-check">
           <input type="checkbox" checked={removeVideo} onChange={(e) => setRemoveVideo(e.target.checked)} />
@@ -97,7 +98,7 @@ export default function LectureForm({ role, lecture, onClose, onSaved }) {
         <input type="checkbox" checked={syntheticVoice} onChange={(e) => setSyntheticVoice(e.target.checked)} />
         영상에 AI 합성 음성을 사용했습니다.
       </label>
-      <FileDrop label="원본 PPTX (선택)" accept=".pptx" onFile={pick('pptx')} />
+      <FileDrop label="원본 PPTX (선택)" accept=".pptx" onFile={pick('pptx')} hint="강의 화면에 「원본 받기」 링크가 생겨 내려받을 수 있습니다. 화면에 따로 표시되지는 않습니다." />
       {lecture?.pptxId && (
         <label className="study-check">
           <input type="checkbox" checked={removePptx} onChange={(e) => setRemovePptx(e.target.checked)} />

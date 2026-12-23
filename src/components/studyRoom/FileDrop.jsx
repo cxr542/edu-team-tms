@@ -38,7 +38,8 @@ export default function FileDrop({ label, accept, onFile, required, hint }) {
         setError('');
         onFile(e.target.files[0]);
       }} />
-      <span className="study-hint">여기에 파일을 끌어다 놓아도 됩니다.{hint ? ` ${hint}` : ''}</span>
+      {hint && <span className="study-hint">{hint}</span>}
+      <span className="study-hint">여기에 파일을 끌어다 놓아도 됩니다.</span>
       {error && <span className="study-error" role="alert">{error}</span>}
     </label>
   );
