@@ -1,0 +1,32 @@
+/** 강의 화면이 학습 시간을 재는 도구. 판정은 서버가 한다(studyCompletion.js). */
+import { mergeRanges, READ_SECONDS } from './studyCompletion.js';
+
+/** 화면이 보이는 1초마다 tick. 그 쪽이 처음으로 기준을 채운 순간만 true. */
+export function createDwellTimer(seconds = READ_SECONDS) {
+  const spent = new Map();
+  return {
+    tick(page) {
+      const next = (spent.get(page) || 0) + 1;
+      spent.set(page, next);
+      return next === seconds;
+    },
+    pages: () => [...spent].filter(([, n]) => n >= seconds).map(([page]) => page).sort((a, b) => a - b),
+  };
+}
+
+/** 영상의 재생 위치를 받아 실제로 재생한 구간만 모은다. 건너뛴 곳은 세지 않는다. */
+export function createWatchTracker() {
+  let ranges = [];
+  let last = null;
+  return {
+    time(t, rate = 1) {
+      // 재생 중 위치 알림은 1초 안쪽으로 온다. 배속의 두 배보다 멀면 건너뛴 것이다.
+      if (last !== null && t > last && t - last <= 2 * rate) ranges = mergeRanges([...ranges, [last, t]]);
+      last = t;
+    },
+    jump() {
+      last = null;
+    },
+    ranges: () => ranges.map((r) => [...r]),
+  };
+}

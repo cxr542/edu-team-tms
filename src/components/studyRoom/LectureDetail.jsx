@@ -1,6 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { studyStore } from '../../hooks/useStudyRoom.js';
+import { COMPLETE_RATIO, neededPages, READ_SECONDS, watchedRatio } from '../../utils/studyCompletion.js';
 import { STUDY_LANGS } from '../../utils/studyLangs.js';
+import { createDwellTimer, createWatchTracker } from '../../utils/studyTracking.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
 import PostList from './PostList.jsx';
 import SlideViewer from './SlideViewer.jsx';
@@ -33,6 +35,90 @@ function useStoredFile(fileId, onError) {
   return file;
 }
 
+const VIDEO_SEND_MS = 15000;
+
+/**
+ * 수강생의 읽은 쪽과 재생 구간을 재서 보낸다. 기록은 자료(파일 ID)별로 쌓아, 도중에 자료가 바뀌면 섞이지 않는다.
+ * 보낼 때마다 지금까지의 전부를 보내므로 실패한 전송은 다음 전송에서 회복된다.
+ */
+function useStudyTracking({ role, lecture, progress, onChanged, onError }) {
+  const [mine, setMine] = useState(progress);
+  const [justDone, setJustDone] = useState(false);
+  const wasDone = useRef(Boolean(progress?.done));
+  const dwells = useRef(new Map()); // slidesId → timer
+  const videos = useRef(new Map()); // videoId → { lang, duration, tracker, sentAt }
+  const changed = useRef(onChanged);
+  changed.current = onChanged;
+
+  useEffect(() => {
+    setMine(progress);
+    wasDone.current = Boolean(progress?.done);
+  }, [progress]);
+
+  const send = useCallback(async (work) => {
+    try {
+      const row = await work();
+      onError('');
+      if (!row) return;
+      setMine(row);
+      if (row.done && !wasDone.current) {
+        wasDone.current = true;
+        setJustDone(true);
+        await changed.current();
+      }
+    } catch (err) {
+      onError(err.message);
+    }
+  }, [onError]);
+
+  const sendRead = useCallback((slidesId) => {
+    const pages = dwells.current.get(slidesId)?.pages() || [];
+    return pages.length ? send(() => studyStore.markRead(role, lecture.id, slidesId, pages)) : null;
+  }, [send, role, lecture.id]);
+
+  const sendWatched = useCallback((videoId) => {
+    const video = videos.current.get(videoId);
+    const ranges = video?.tracker.ranges() || [];
+    if (!ranges.length) return null;
+    video.sentAt = Date.now();
+    return send(() => studyStore.markWatched(role, lecture.id, video.lang, videoId, video.duration, ranges));
+  }, [send, role, lecture.id]);
+
+  const tickPage = useCallback((page) => {
+    const id = lecture.slidesId;
+    if (!dwells.current.has(id)) dwells.current.set(id, createDwellTimer());
+    if (dwells.current.get(id).tick(page)) sendRead(id);
+  }, [lecture.slidesId, sendRead]);
+
+  const videoEvents = (videoId, lang) => ({
+    onTimeUpdate: (e) => {
+      const { currentTime, duration, playbackRate, seeking } = e.currentTarget;
+      if (!Number.isFinite(duration) || duration <= 0) return;
+      if (!videos.current.has(videoId)) {
+        videos.current.set(videoId, { lang, duration, tracker: createWatchTracker(), sentAt: Date.now() });
+      }
+      const video = videos.current.get(videoId);
+      if (seeking) video.tracker.jump();
+      else video.tracker.time(currentTime, playbackRate);
+      if (Date.now() - video.sentAt >= VIDEO_SEND_MS) sendWatched(videoId);
+    },
+    onSeeking: () => videos.current.get(videoId)?.tracker.jump(),
+    onPause: () => sendWatched(videoId),
+    onEnded: () => sendWatched(videoId),
+  });
+
+  // 화면을 나갈 때 남은 기록을 보내고 목록의 진도를 새로 읽는다.
+  const leave = useRef(null);
+  leave.current = async () => {
+    if (role.isAdmin) return;
+    await Promise.all([...[...dwells.current.keys()].map(sendRead), ...[...videos.current.keys()].map(sendWatched)]);
+    await changed.current();
+  };
+  useEffect(() => () => { leave.current(); }, []);
+
+  return { mine, justDone, send, tickPage, videoEvents, sendWatched };
+}
+
 export default function LectureDetail({ role, lecture, progress, names, onBack, onEdit, onChanged }) {
   const [tab, setTab] = useState('slides');
   const [page, setPage] = useState(() => Math.min(progress?.seen.at(-1) || 1, lecture.pages));
@@ -45,22 +131,24 @@ export default function LectureDetail({ role, lecture, progress, names, onBack, 
   const video = useStoredFile(set.videoId, setError);
   const pptx = useStoredFile(set.pptxId, setError);
 
-  const save = useCallback(
-    async (work) => {
-      try {
-        await work();
-        setError('');
-        await onChanged();
-      } catch (err) {
-        setError(err.message);
-      }
-    },
-    [onChanged]
-  );
+  const { mine, justDone, send, tickPage, videoEvents, sendWatched } = useStudyTracking({ role, lecture, progress, onChanged, onError: setError });
+  const reading = !role.isAdmin && tab === 'slides' && Boolean(slides);
 
   useEffect(() => {
-    if (!role.isAdmin && tab === 'slides' && slides) save(() => studyStore.markSeen(role, lecture.id, page));
-  }, [tab, slides, page, role, lecture.id, save]);
+    if (reading) send(() => studyStore.markSeen(role, lecture.id, page));
+  }, [reading, slides, page, role, lecture.id, send]);
+
+  // 탭이 보이는 동안만 머문 시간을 센다.
+  useEffect(() => {
+    if (!reading) return undefined;
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') tickPage(page);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [reading, page, tickPage]);
+
+  const readPages = mine?.read || [];
+  const videoId = set.videoId;
 
   const move = useCallback((delta) => setPage((p) => Math.min(lecture.pages, Math.max(1, p + delta))), [lecture.pages]);
 
@@ -79,12 +167,11 @@ export default function LectureDetail({ role, lecture, progress, names, onBack, 
               <button type="button" className="study-btn study-btn--ghost" onClick={() => setConfirming(true)}>삭제</button>
             </>
           ) : (
-            <button type="button" className="study-btn" onClick={() => save(() => studyStore.setDone(role, lecture.id, !progress?.done))}>
-              {progress?.done ? '완료 해제' : '완료로 표시'}
-            </button>
+            <span className="study-hint">{mine?.done ? '완료' : '학습 중'}</span>
           )}
         </div>
       </div>
+      <p role="status">{justDone ? '강의를 완료했습니다.' : ''}</p>
       {error && <p className="study-error" role="alert">{error}</p>}
       <div className="study-cols">
         <div>
@@ -96,16 +183,30 @@ export default function LectureDetail({ role, lecture, progress, names, onBack, 
             </div>
           )}
           <div className="study-tabs" role="group" aria-label="자료 종류">
-            <button type="button" aria-pressed={tab === 'slides'} onClick={() => setTab('slides')}>슬라이드</button>
+            <button type="button" aria-pressed={tab === 'slides'} onClick={() => { if (videoId) sendWatched(videoId); setTab('slides'); }}>슬라이드</button>
             {set.videoId && <button type="button" aria-pressed={tab === 'video'} onClick={() => setTab('video')}>영상</button>}
           </div>
           {tab === 'video' && set.videoId ? (
             <>
-              {video && <video className="study-video" src={video.url} controls />}
+              {video && <video className="study-video" src={video.url} controls {...(role.isAdmin ? {} : videoEvents(videoId, lang))} />}
+              {!role.isAdmin && !mine?.done && (
+                <p className="study-hint">
+                  시청 {Math.floor(watchedRatio({ watched: mine?.watched?.[lang] ? { [lang]: mine.watched[lang] } : {} }) * 100)}% (완료하려면 {COMPLETE_RATIO * 100}%)
+                </p>
+              )}
               {lecture.syntheticVoice && <p className="study-hint">AI 합성 음성입니다.</p>}
             </>
           ) : (
-            slides && <SlideViewer file={slides.blob} page={page} pages={lecture.pages} onPage={move} />
+            <>
+              {slides && <SlideViewer file={slides.blob} page={page} pages={lecture.pages} onPage={move} />}
+              {!role.isAdmin && !mine?.done && (
+                <p className="study-hint">
+                  {`읽음 ${readPages.length} / ${lecture.pages}쪽 (완료하려면 ${neededPages(lecture.pages)}쪽)`}
+                  <br />
+                  {readPages.includes(page) ? '이 쪽은 읽었습니다.' : `${READ_SECONDS}초 머물면 읽음으로 기록합니다.`}
+                </p>
+              )}
+            </>
           )}
           {pptx && (
             <p>
