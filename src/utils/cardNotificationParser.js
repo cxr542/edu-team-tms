@@ -46,6 +46,12 @@ function parseDateIso(text) {
   const now = new Date();
   const y = now.getFullYear();
 
+  // 연도 없는 날짜가 오늘보다 뒤면 지난해 알림이다(12/31 문구를 1월에 붙여넣는 경우).
+  const yearless = (month, day) => {
+    const future = new Date(y, Number(month) - 1, Number(day)) > now;
+    return `${future ? y - 1 : y}-${pad2(month)}-${pad2(day)}`;
+  };
+
   let m = text.match(
     /(?:일시|거래일시|승인일시|이용일시)\s*[:：]?\s*(\d{4})[./-](\d{1,2})[./-](\d{1,2})/
   );
@@ -57,7 +63,7 @@ function parseDateIso(text) {
     /(?:일시|거래일시|승인일시)\s*[:：]?\s*(\d{1,2})[./-](\d{1,2})(?:\s+(\d{1,2}:\d{2}))?/
   );
   if (m) {
-    return `${y}-${pad2(m[1])}-${pad2(m[2])}`;
+    return yearless(m[1], m[2]);
   }
 
   m = text.match(/(\d{4})[년.\-/](\d{1,2})[월.\-/](\d{1,2})[일]?/);
@@ -67,7 +73,7 @@ function parseDateIso(text) {
 
   m = text.match(/(\d{1,2})[월.\-/](\d{1,2})[일]?/);
   if (m) {
-    return `${y}-${pad2(m[1])}-${pad2(m[2])}`;
+    return yearless(m[1], m[2]);
   }
 
   const today = `${y}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
@@ -87,7 +93,13 @@ export function parseCardNotification(text) {
     return { ok: false, errors: ['알림 문구를 붙여넣어 주세요.'] };
   }
 
-  const amount = parseAmount(raw);
+  // 안내 문구(「결제취소 문의」 등)가 아닌 「취소」는 모두 취소 알림으로 본다.
+  if (/취소(?!\s*(?:문의|안내|수수료|불가|가능|시|는))/.test(raw)) {
+    return { ok: false, errors: ['승인 취소 알림은 지출로 등록하지 않습니다. 장부에서 원래 항목을 확인해 주세요.'] };
+  }
+
+  // 누적·잔액·한도 금액은 이번 결제 금액이 아니다.
+  const amount = parseAmount(raw.replace(/(?:누적|잔액|잔여\s*한도)[^\d\n]*[\d,]+\s*원?/g, ''));
   const merchant = parseMerchant(raw);
   const date = parseDateIso(raw);
   const errors = [];

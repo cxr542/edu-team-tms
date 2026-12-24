@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { createSingleFlight } from '../../utils/studyForms.js';
 import { studyStore } from '../../hooks/useStudyRoom.js';
 import { STUDY_ADMIN_CODE } from '../../utils/studyRoomAccess.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
@@ -6,15 +7,22 @@ import ConfirmDialog from './ConfirmDialog.jsx';
 function PostForm({ label, initial = '', submitLabel, onSubmit, onCancel }) {
   const [body, setBody] = useState(initial);
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [once] = useState(createSingleFlight);
   const submit = async (e) => {
     e.preventDefault();
-    try {
-      await onSubmit(body);
-      setBody('');
-      setError('');
-    } catch (err) {
-      setError(err.message);
-    }
+    await once(async () => {
+      setBusy(true);
+      try {
+        await onSubmit(body);
+        setBody('');
+        setError('');
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setBusy(false);
+      }
+    });
   };
   return (
     <form onSubmit={submit} className="study-post-form">
@@ -25,7 +33,7 @@ function PostForm({ label, initial = '', submitLabel, onSubmit, onCancel }) {
       <p className="study-hint">다른 수강생도 볼 수 있습니다.</p>
       {error && <p className="study-error" role="alert">{error}</p>}
       <div className="study-actions">
-        <button type="submit" className="study-btn">{submitLabel}</button>
+        <button type="submit" className="study-btn" disabled={busy}>{submitLabel}</button>
         {onCancel && <button type="button" className="study-btn study-btn--ghost" onClick={onCancel}>취소</button>}
       </div>
     </form>

@@ -9,6 +9,8 @@ function approvalStatusRank(status) {
 }
 
 function approvalEventAt(record) {
+  // 다시 제출한 기록에는 옛 반려 시각이 남아 있을 수 있다.
+  if (record?.status === KPI_STATUS.SUBMITTED) return record.submittedAt || null;
   return record?.approvedAt || record?.submittedAt || null;
 }
 

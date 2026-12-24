@@ -196,4 +196,32 @@ describe('kpi-operational-snapshot API write scope', () => {
     expect(JSON.parse(res.body).error).toBe('blob-read-unavailable');
     expect(putMock).not.toHaveBeenCalled();
   });
+
+  it('keeps the manager evaluation when the save comes without an admin session', async () => {
+    const stored = {
+      competencyMonths: {
+        '2026-06': { B: { self: { intLevel: 2 }, manager: { intLevel: 2 }, managerLocked: true, managerUpdatedAt: '2026-06-20T00:00:00.000Z' } },
+      },
+    };
+    headMock.mockResolvedValue({ url: 'https://blob.example/live.json' });
+    vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => stored }));
+    putMock.mockResolvedValue({ url: 'https://blob.example/live.json' });
+    const handler = await loadHandler();
+    const res = createRes();
+
+    await handler({
+      method: 'POST',
+      headers: { referer: 'https://edu-team-tms-ten.vercel.app/wschoi?module=competency' },
+      body: {
+        memberCode: 'B',
+        yearMonth: '2026-06',
+        competencyMonth: { self: { intLevel: 3 }, manager: { intLevel: 5 }, managerLocked: false, managerUpdatedAt: '2030-01-01T00:00:00.000Z' },
+      },
+    }, res);
+
+    const saved = JSON.parse(res.body).snapshot.kpiOperational.competencyMonths['2026-06'].B;
+    expect(saved.self.intLevel).toBe(3);
+    expect(saved.manager.intLevel).toBe(2);
+    expect(saved.managerLocked).toBe(true);
+  });
 });

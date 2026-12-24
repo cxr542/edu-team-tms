@@ -34,6 +34,13 @@ const readAll = async (store, id) => {
 };
 
 describe('study completion records', () => {
+  it('remembers the page viewed last, even after going back', async () => {
+    const { store, lecture } = setup();
+    const id = await lecture({ pages: 5 });
+    await store.markSeen(member, id, 4);
+    expect((await store.markSeen(member, id, 2)).lastPage).toBe(2);
+  });
+
   async function withVideo(extra = {}) {
     const base = setup();
     const id = await base.lecture({ pages: 3, video: new Blob(['v']), ...extra });

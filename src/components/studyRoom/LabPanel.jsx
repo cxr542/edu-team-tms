@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { studyStore } from '../../hooks/useStudyRoom.js';
+import { createSingleFlight } from '../../utils/studyForms.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
 
 function LabForm({ role, item, onClose, onSaved }) {
@@ -8,20 +9,26 @@ function LabForm({ role, item, onClose, onSaved }) {
   const [file, setFile] = useState(null);
   const [url, setUrl] = useState(item?.url || '');
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [once] = useState(createSingleFlight);
 
   const submit = async (e) => {
     e.preventDefault();
-    try {
-      const html = file ? await file.text() : null;
-      // HTML 파일을 새로 고르면 기존 링크 대신 그 파일을 쓴다.
-      const input = { title, description, html, url: html && url === item?.url ? '' : url };
-      if (item) await studyStore.editLab(role, item.id, input);
-      else await studyStore.addLab(role, input);
-      await onSaved();
-      onClose();
-    } catch (err) {
-      setError(err.message);
-    }
+    await once(async () => {
+      setBusy(true);
+      try {
+        const html = file ? await file.text() : null;
+        // HTML 파일을 새로 고르면 기존 링크 대신 그 파일을 쓴다.
+        const input = { title, description, html, url: html && url === item?.url ? '' : url };
+        if (item) await studyStore.editLab(role, item.id, input);
+        else await studyStore.addLab(role, input);
+        await onSaved();
+        onClose();
+      } catch (err) {
+        setError(err.message);
+        setBusy(false);
+      }
+    });
   };
 
   return (
@@ -45,7 +52,7 @@ function LabForm({ role, item, onClose, onSaved }) {
       </label>
       {error && <p className="study-error" role="alert">{error}</p>}
       <div className="study-actions">
-        <button type="submit" className="study-btn">저장</button>
+        <button type="submit" className="study-btn" disabled={busy}>저장</button>
         <button type="button" className="study-btn study-btn--ghost" onClick={onClose}>취소</button>
       </div>
     </form>
@@ -93,7 +100,7 @@ export default function LabPanel({ role, items, onChanged }) {
                   {openId === item.id ? '닫기' : '열기'}
                 </button>
               )}
-              {role.isAdmin && <button type="button" className="study-link" onClick={() => setForm({ item })}>수정</button>}
+              {role.isAdmin && <button type="button" className="study-link" onClick={() => { setOpened(null); setForm({ item }); }}>수정</button>}
               {role.isAdmin && <button type="button" className="study-link" onClick={() => setRemoving(item)}>삭제</button>}
             </div>
           </div>

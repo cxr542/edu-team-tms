@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { findKpiMember } from '../src/constants/kpiMembers.js';
 import { createAdminSessionCookie } from '../server/api-utils/adminSession.js';
 
 const fromMock = vi.fn();
@@ -264,5 +265,22 @@ describe('announcement-comments API', () => {
     );
     expect(res.statusCode).toBe(200);
     expect(JSON.parse(res.body).data.isDeleted).toBe(true);
+  });
+
+  it('names a member comment after the member, not after the request body', async () => {
+    const id = '11111111-1111-1111-1111-111111111111';
+    let inserted;
+    fromMock
+      .mockReturnValueOnce({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id, is_published: true }, error: null }) }) }) })
+      .mockReturnValueOnce({ insert: (row) => { inserted = row; return { select: () => ({ single: async () => ({ data: { id: 'c1', ...row }, error: null }) }) }; } });
+    const handler = await loadHandler();
+
+    await handler({
+      method: 'POST',
+      headers: { referer: 'https://edu-team-tms-ten.vercel.app/wschoi' },
+      body: { announcementId: id, memberCode: 'B', author: '팀장', body: '확인' },
+    }, createRes());
+
+    expect(inserted.author).toBe(findKpiMember('B').displayName);
   });
 });
