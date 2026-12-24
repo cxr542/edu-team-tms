@@ -51,17 +51,19 @@ export async function listAccounts(client) {
   return rows
     .map((r) => r.data)
     .sort((a, b) => a.createdAt - b.createdAt)
-    .map(({ id, name, active }) => ({ id, name, active, userCode: userCodeOf(id) }));
+    .map(({ id, name, active, passwordHash }) => ({ id, name, active, userCode: userCodeOf(id), virtual: !passwordHash }));
 }
 
-export async function createAccount(client, { loginId, name, password } = {}, now = Date.now()) {
+/** virtual 이 true 면 비밀번호 없는 시험 계정을 만든다. 해시가 없어 로그인할 수 없다. */
+export async function createAccount(client, { loginId, name, password, virtual } = {}, now = Date.now()) {
   const id = normalizeLoginId(loginId);
   if (!ID_RE.test(id) || id === 'admin') {
     throw new Error('아이디는 영문 소문자, 숫자, _, - 로 3~20자여야 합니다(admin 은 쓸 수 없습니다).');
   }
   const label = String(name || '').trim();
   if (!label || label.length > 30) throw new Error('이름은 1~30자로 입력해 주세요.');
-  const data = { id, name: label, passwordHash: hashPassword(validPassword(password)), active: true, createdAt: now };
+  const credentials = virtual === true ? {} : { passwordHash: hashPassword(validPassword(password)) };
+  const data = { id, name: label, ...credentials, active: true, createdAt: now };
   const { error } = await client.from(TABLE).insert([{ id, data }]);
   if (error?.code === '23505') throw new Error('이미 있는 아이디입니다.');
   unwrap({ error });

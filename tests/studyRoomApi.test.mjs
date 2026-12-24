@@ -573,3 +573,55 @@ describe('quiz api', () => {
     expect((await yhkim('room')).data.lectures[0].hasQuiz).toBe(false);
   });
 });
+
+describe('virtual learners', () => {
+  const addVirtual = () => admin('addUser', { loginId: 'test1', name: '이시험', virtual: true });
+  const asTest1 = (path, action, args = {}, o) => {
+    const res = { headers: {}, setHeader(k, v) { this.headers[k] = v; }, end(b) { this.body = JSON.parse(b); } };
+    const own = o?.cookie ?? cookie();
+    const req = { method: 'POST', headers: { referer: `${ORIGIN}${path}`, cookie: own }, body: { action, args, as: o?.as ?? 'test1' } };
+    return handleStudyRoom(req, res, db).then(() => ({ status: res.statusCode, ...res.body }));
+  };
+
+  it('adds an account without a password that cannot log in', async () => {
+    expect((await addVirtual()).ok).toBe(true);
+    expect((await admin('users')).data.find((u) => u.id === 'test1')).toMatchObject({ virtual: true, active: true });
+    expect((await admin('users')).data.find((u) => u.id === 'yhkim').virtual).toBe(false);
+    expect((await getAccount(db, 'test1')).passwordHash).toBeUndefined();
+    for (const pw of ['', undefined, 'password123']) {
+      expect((await call('/study', 'login', { loginId: 'test1', password: pw }, { session: false })).status).toBe(401);
+    }
+  });
+
+  it('still requires a password unless virtual is exactly true', async () => {
+    for (const virtual of [undefined, false, 'true']) {
+      expect((await admin('addUser', { loginId: 'test2', name: '박연습', virtual })).status).toBe(400);
+    }
+  });
+
+  it('lets the signed-in admin learn as a virtual learner', async () => {
+    await addVirtual();
+    const id = await lecture();
+    const room = await asTest1('/admin', 'room');
+    expect(room.data.me).toEqual({ userCode: 'test1', name: '이시험' });
+    expect(room.data.lectures.map((l) => l.id)).toEqual([id]);
+    expect((await asTest1('/admin', 'markSeen', { lectureId: id, page: 2 })).ok).toBe(true);
+    expect((await admin('room')).data.progress[`${id}:test1`].seen).toEqual([2]);
+    expect((await asTest1('/admin', 'users')).status).toBe(403);
+  });
+
+  it('refuses a real, unknown or stopped account and a missing admin session', async () => {
+    await addVirtual();
+    expect((await asTest1('/admin', 'room', {}, { as: 'yhkim' })).status).toBe(403);
+    expect((await asTest1('/admin', 'room', {}, { as: 'nobody' })).status).toBe(403);
+    expect((await asTest1('/admin', 'room', {}, { cookie: '' })).status).toBe(401);
+    await admin('setUserActive', { id: 'test1', active: false });
+    expect((await asTest1('/admin', 'room')).status).toBe(403);
+  });
+
+  it('ignores as on a learner page', async () => {
+    await addVirtual();
+    const res = await asTest1('/yhkim', 'room', {}, { cookie: createLearnerCookie(account).split(';')[0] });
+    expect(res.data.me.userCode).toBe('A');
+  });
+});

@@ -10,12 +10,13 @@ import LectureList from '../components/studyRoom/LectureList.jsx';
 import { koreaDay } from '../utils/studyCourses.js';
 import LearnerLogin from '../components/studyRoom/LearnerLogin.jsx';
 import UserPanel from '../components/studyRoom/UserPanel.jsx';
+import ViewAsBar from '../components/studyRoom/ViewAsBar.jsx';
 
-function StudyRoom({ role: { isAdmin, userCode: routeCode } }) {
+function StudyRoom({ role: { isAdmin, userCode: routeCode, as }, onViewAs, onExitView }) {
   const { loading, error, needsLogin, lectures, lab, progress, me, names, learners, access, courses, openCourses, enrollments, reload, logout } = useStudyRoom();
   // 수강생의 학습 기록은 주소가 아니라 로그인한 계정에 쌓인다.
   const userCode = isAdmin ? routeCode : me?.userCode;
-  const role = useMemo(() => ({ isAdmin, userCode }), [isAdmin, userCode]);
+  const role = useMemo(() => ({ isAdmin, userCode, as }), [isAdmin, userCode, as]);
   const [logoutError, setLogoutError] = useState('');
   const [view, setView] = useState({ name: 'dashboard' });
   const current = lectures.find((l) => l.id === view.id);
@@ -64,7 +65,8 @@ function StudyRoom({ role: { isAdmin, userCode: routeCode } }) {
   return (
     <>
       {(error || logoutError) && <p className="study-error" role="alert">{error || logoutError}</p>}
-      {!isAdmin && me && (
+      {as && me && <ViewAsBar name={me.name} onExit={onExitView} />}
+      {!isAdmin && !as && me && (
         <div className="study-actions study-account">
           <span>{me.name}</span>
           <button type="button" className="study-btn study-btn--ghost" onClick={onLogout}>로그아웃</button>
@@ -85,7 +87,7 @@ function StudyRoom({ role: { isAdmin, userCode: routeCode } }) {
       ) : view.name === 'courses' && role.isAdmin ? (
         <CoursePanel courses={courses} enrollments={enrollments} lectures={lectures} learners={learners} names={names} progress={progress} onChanged={reload} />
       ) : view.name === 'users' && role.isAdmin ? (
-        <UserPanel onChanged={reload} />
+        <UserPanel onChanged={reload} onViewAs={onViewAs} />
       ) : view.name === 'dashboard' ? (
         <Dashboard role={role} onOpen={openFromDashboard} onOpenCourse={openCourse} />
       ) : view.name === 'form' && role.isAdmin ? (
@@ -134,10 +136,19 @@ function StudyRoom({ role: { isAdmin, userCode: routeCode } }) {
 }
 
 export default function StudyRoomPage({ role }) {
+  const [viewing, setViewing] = useState(null);
+  // 새 화면이 첫 요청을 보내기 전에 바꿔야 해서, 상태를 바꾸기 전에 알린다.
+  const viewAs = (user) => {
+    studyStore.actAs(user?.id);
+    setViewing(user);
+  };
+  // 학습실을 벗어나면 관리자로 돌아간다.
+  useEffect(() => () => studyStore.actAs(null), []);
+  const shown = role?.isAdmin && viewing ? { isAdmin: false, userCode: viewing.userCode, as: viewing.id } : role;
   return (
     <main className="study-room">
       <h1>학습실</h1>
-      {role ? <StudyRoom key={`${role.isAdmin}:${role.userCode || ''}`} role={role} /> : <p>관리자 또는 구성원 주소로 접속해 주세요.</p>}
+      {shown ? <StudyRoom key={`${shown.isAdmin}:${shown.userCode || ''}`} role={shown} onViewAs={viewAs} onExitView={() => viewAs(null)} /> : <p>관리자 또는 구성원 주소로 접속해 주세요.</p>}
     </main>
   );
 }

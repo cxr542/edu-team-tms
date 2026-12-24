@@ -18,7 +18,7 @@ function ResetForm({ user, onSave, onCancel }) {
   );
 }
 
-export function UserTable({ users, onReset, onToggle, resetting = null, onSaveReset, onCancelReset }) {
+export function UserTable({ users, onReset, onToggle, onViewAs, resetting = null, onSaveReset, onCancelReset }) {
   if (users.length === 0) return <p className="study-card">아직 계정이 없습니다. 계정을 추가해 주세요.</p>;
   return (
     <div className="study-table-wrap">
@@ -37,10 +37,12 @@ export function UserTable({ users, onReset, onToggle, resetting = null, onSaveRe
               <tr>
                 <td>{u.name}</td>
                 <td>{u.id}</td>
-                <td>{u.active ? '사용' : '중지'}</td>
+                <td>{u.active ? '사용' : '중지'}{u.virtual && <span className="study-hint"> · 로그인 없음</span>}</td>
                 <td>
                   <div className="study-actions">
-                    <button type="button" className="study-link" onClick={() => onReset(u)}>비밀번호 재설정</button>
+                    {u.virtual
+                      ? u.active && <button type="button" className="study-link" onClick={() => onViewAs(u)}>이 수강생으로 보기</button>
+                      : <button type="button" className="study-link" onClick={() => onReset(u)}>비밀번호 재설정</button>}
                     <button type="button" className="study-link" onClick={() => onToggle(u)}>{u.active ? '중지' : '재개'}</button>
                   </div>
                 </td>
@@ -58,10 +60,10 @@ export function UserTable({ users, onReset, onToggle, resetting = null, onSaveRe
   );
 }
 
-const BLANK = { name: '', loginId: '', password: '' };
+const BLANK = { name: '', loginId: '', password: '', virtual: false };
 
 /** 관리자 「수강생」 탭: 계정 추가, 비밀번호 재설정, 중지·재개. */
-export default function UserPanel({ onChanged }) {
+export default function UserPanel({ onChanged, onViewAs }) {
   const [users, setUsers] = useState(null);
   const [form, setForm] = useState(null);
   const [resetting, setResetting] = useState(null);
@@ -113,7 +115,11 @@ export default function UserPanel({ onChanged }) {
         <form className="study-card study-form" onSubmit={add}>
           {field('name', '이름', { type: 'text', maxLength: 30, autoFocus: true })}
           {field('loginId', '아이디(영문 소문자·숫자 3~20자)', { type: 'text', autoCapitalize: 'none', spellCheck: false, autoComplete: 'off' })}
-          {field('password', '비밀번호(8자 이상)', { type: 'password', autoComplete: 'new-password', minLength: 8 })}
+          <label className="study-check">
+            <input type="checkbox" checked={form.virtual} onChange={(e) => setForm({ ...form, virtual: e.target.checked, password: '' })} />
+            로그인 없는 시험 수강생(비밀번호 없음)
+          </label>
+          {!form.virtual && field('password', '비밀번호(8자 이상)', { type: 'password', autoComplete: 'new-password', minLength: 8 })}
           <div className="study-actions">
             <button type="submit" className="study-btn">추가</button>
             <button type="button" className="study-btn study-btn--ghost" onClick={() => setForm(null)}>취소</button>
@@ -126,6 +132,7 @@ export default function UserPanel({ onChanged }) {
           resetting={resetting}
           onReset={(u) => setResetting(u.id)}
           onCancelReset={() => setResetting(null)}
+          onViewAs={onViewAs}
           onSaveReset={async (password) => {
             if (await run(() => studyStore.setUserPassword(resetting, password), '비밀번호를 바꿨습니다.')) setResetting(null);
           }}

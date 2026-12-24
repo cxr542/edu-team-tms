@@ -1,6 +1,7 @@
 /**
  * 학습실 화면이 쓰는 저장 객체. studyStore 와 같은 이름·인자를 받아 서버 API를 부른다.
  * role 인자는 보내지 않는다. 역할은 서버가 요청에서 정한다.
+ * 예외로, 관리자가 가상 수강생으로 볼 때는 그 아이디를 as 로 보낸다(서버가 관리자 로그인을 확인한다).
  */
 const ENDPOINT = '/api/study-room';
 const FILE_KEYS = ['slides', 'video', 'pptx'];
@@ -13,14 +14,16 @@ export function createStudyApi(fetchFn) {
     return () => set.delete(fn);
   };
 
-  async function call(action, args = {}) {
+  let acting = null;
+
+  async function call(action, args = {}, as = acting) {
     let body;
     try {
       const res = await fetchFn(ENDPOINT, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify({ action, args }),
+        body: JSON.stringify({ action, args, ...(as ? { as } : {}) }),
       });
       body = await res.json();
     } catch (cause) {
@@ -42,7 +45,8 @@ export function createStudyApi(fetchFn) {
     tail = run.catch(() => {});
     return run;
   };
-  const write = (action, toArgs) => serial((role, ...rest) => call(action, toArgs(...rest)));
+  // 기록은 화면을 벗어난 뒤에도 보내지므로, 누구의 기록인지는 지금 상태가 아니라 role 로 정한다.
+  const write = (action, toArgs) => serial((role, ...rest) => call(action, toArgs(...rest), role?.as ?? null));
 
   async function upload(kind, file) {
     const info = { kind, name: file.name, size: file.size };
@@ -82,6 +86,7 @@ export function createStudyApi(fetchFn) {
   }
 
   return {
+    actAs: (loginId) => { acting = loginId || null; },
     login: (loginId, password) => call('login', { loginId, password }),
     logout: () => call('logout'),
     onSignedOut: listen(signedOut),

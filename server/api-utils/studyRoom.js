@@ -72,9 +72,17 @@ function resolvePage(req) {
   return { isAdmin: false };
 }
 
-async function resolveRole(req, client) {
+/** 관리자가 「이 수강생으로 보기」를 할 때의 역할. 실제 수강생의 기록은 대신 쓸 수 없어 가상 수강생만 받는다. */
+async function virtualRole(client, loginId) {
+  const account = await getAccount(client, normalizeLoginId(loginId));
+  if (!account?.active || account.passwordHash) throw new Refused(403, DENIED);
+  return { isAdmin: false, userCode: userCodeOf(account.id), name: account.name };
+}
+
+async function resolveRole(req, client, as) {
   if (resolvePage(req).isAdmin) {
     if (!canUseAdminWrite(req)) throw new Refused(401, '관리자 화면(/admin)에서 로그인한 뒤 다시 열어 주세요.');
+    if (as) return virtualRole(client, as);
     return { isAdmin: true, userCode: STUDY_ADMIN_CODE, name: '관리자' };
   }
   const session = readLearnerCookie(req);
@@ -437,7 +445,7 @@ export async function handleStudyRoom(req, res, client) {
     const action = body?.action;
     if (action === 'login') return await learnerLogin(req, res, client, body.args || {});
     if (action === 'logout') return learnerLogout(req, res);
-    const role = await resolveRole(req, client);
+    const role = await resolveRole(req, client, body?.as);
     if (!Object.hasOwn(ACTIONS, action)) return fail(res, 400, '요청이 올바르지 않습니다.');
     const data = await ACTIONS[action]({ ...storeFor(client), client }, role, body.args || {});
     return json(res, 200, { ok: true, data: data ?? null });
