@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { courseProgress } from '../../utils/studyCourses.js';
 import { statusOf } from '../../utils/studyStore.js';
+import CourseSurvey from './CourseSurvey.jsx';
 
 const dueText = (day) => `${Number(day.slice(5, 7))}월 ${Number(day.slice(8, 10))}일까지`;
 
 /** 수강생 「과정」 탭: 내 과정의 강의와, 신청할 수 있는 과정. */
-export default function MyCourses({ courses, openCourses, lectures, progress, userCode, today, onOpen, onRequest, onCancel, focusId }) {
+export default function MyCourses({ courses, openCourses, lectures, progress, userCode, today, onOpen, onRequest, onCancel, focusId, surveys = {}, onSurvey }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -62,6 +63,10 @@ export default function MyCourses({ courses, openCourses, lectures, progress, us
                 </li>
               ))}
             </ol>
+            {(state.complete || surveys[c.id]) && (
+              <CourseSurvey course={c} answer={surveys[c.id]} busy={busy}
+                onSubmit={(scores, comment) => run(() => onSurvey(c.id, scores, comment))} />
+            )}
           </section>
         );
       })}

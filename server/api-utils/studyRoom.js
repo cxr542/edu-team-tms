@@ -7,7 +7,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { createStudyStore } from '../../src/utils/studyStore.js';
-import { accessMap } from '../../src/utils/studyCourses.js';
+import { accessMap, courseProgress, koreaDay } from '../../src/utils/studyCourses.js';
 import { lectureFileIds, STUDY_LANGS } from '../../src/utils/studyLangs.js';
 import { STUDY_ADMIN_CODE } from '../../src/utils/studyRoomAccess.js';
 import { checkLoginAllowed, clientIp, recordLoginResult } from './adminLoginThrottle.js';
@@ -24,6 +24,7 @@ import {
   approveRequest, assignCourse, cancelRequest, deleteCourse, listCourses, listEnrollments,
   rejectRequest, removeEnrollment, removeLectureFromCourses, requestCourse, saveCourse,
 } from './studyCourses.js';
+import { deleteSurveys, listSurveys, saveSurvey, surveyResults } from './studySurveys.js';
 import { clearLearnerCookie, createLearnerCookie, isLearnerLoginConfigured, isValidLearnerSession, readLearnerCookie } from './studySession.js';
 
 const MAX_BYTES = 50 * 1024 * 1024;
@@ -213,6 +214,17 @@ async function coursesFor(client, role) {
   }
 }
 
+/** 조사 테이블을 만들기 전에도 화면은 열려야 해서, 읽지 못하면 응답이 없는 것으로 본다. */
+async function surveysFor(client, role) {
+  const rows = await listSurveys(client).catch((err) => {
+    console.error('[study-room] surveys unavailable:', err.message);
+    return [];
+  });
+  if (role.isAdmin) return { surveyResults: surveyResults(rows) };
+  const mine = rows.filter((r) => r.userCode === role.userCode);
+  return { mySurveys: Object.fromEntries(mine.map((r) => [r.courseId, { scores: r.scores, comment: r.comment }])) };
+}
+
 /** 목록에는 퀴즈가 있는지만 싣는다. 문제와 정답은 담지 않는다. */
 async function withQuizFlag(backend, lectures) {
   const ids = new Set((await backend.getAll('quizzes')).map((q) => q.id));
@@ -274,6 +286,7 @@ const ACTIONS = {
       lab: lab.map(({ html, ...item }) => ({ ...item, hasHtml: Boolean(html) })),
       progress,
       me: { userCode: role.userCode, name: role.name },
+      ...(await surveysFor(client, role)),
       names: namesOf(accounts),
       learners,
     };
@@ -321,6 +334,8 @@ const ACTIONS = {
   async deleteCourse({ client }, role, a) {
     requireAdmin(role);
     await deleteCourse(client, a.id);
+    // 조사 테이블을 만들기 전에도 과정 삭제는 끝나야 한다.
+    await deleteSurveys(client, a.id).catch((err) => console.error('[study-room] survey cleanup failed:', err.message));
   },
   async assignCourse({ client }, role, a) {
     requireAdmin(role);
@@ -346,6 +361,21 @@ const ACTIONS = {
   async cancelRequest({ client }, role, a) {
     if (role.isAdmin) throw new Refused(403, DENIED);
     await cancelRequest(client, a.courseId, role.userCode);
+  },
+  // 누구의 응답인지는 본문이 아니라 로그인으로 정한다. 완료 여부는 서버의 진도로 확인한다.
+  async submitSurvey({ store, backend, client }, role, a) {
+    if (role.isAdmin) throw new Refused(403, DENIED);
+    const { courses, enrollments } = await coursesFor(client, role);
+    const course = courses.find((c) => c.id === a.courseId);
+    if (!course || !enrollments.some((e) => e.courseId === course.id && e.userCode === role.userCode && e.status === 'approved')) {
+      throw new Refused(403, DENIED);
+    }
+    const [lectures, rows] = await Promise.all([store.listLectures(), backend.getAll('progress')]);
+    const progress = Object.fromEntries(rows.map((p) => [p.id, p]));
+    if (!courseProgress(course, progress, role.userCode, lectures, koreaDay(Date.now())).complete) {
+      throw new Error('과정을 완료한 뒤에 낼 수 있습니다.');
+    }
+    await saveSurvey(client, { courseId: course.id, userCode: role.userCode, scores: a.scores, comment: a.comment });
   },
   async posts({ store, client }, role, a) {
     await requireLecture(client, role, a.lectureId);

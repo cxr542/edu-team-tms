@@ -3,6 +3,8 @@ import { studyStore } from '../../hooks/useStudyRoom.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
 import CourseForm from './CourseForm.jsx';
 import CourseRoster from './CourseRoster.jsx';
+import SurveyResult from './SurveyResult.jsx';
+import { courseProgress, koreaDay } from '../../utils/studyCourses.js';
 
 const dueText = (day) => (day ? `${Number(day.slice(5, 7))}월 ${Number(day.slice(8, 10))}일` : '-');
 const ACTS = {
@@ -13,7 +15,7 @@ const ACTS = {
 };
 
 /** 관리자 「과정」 탭: 개설·수정·삭제, 배정, 승인·반려, 제외. */
-export default function CoursePanel({ courses, enrollments, lectures, learners, names, progress, onChanged }) {
+export default function CoursePanel({ courses, enrollments, lectures, learners, names, progress, surveyResults = {}, onChanged }) {
   const [openId, setOpenId] = useState('');
   const [form, setForm] = useState(null); // null | 'new' | 'edit'
   const [confirm, setConfirm] = useState(null);
@@ -23,6 +25,9 @@ export default function CoursePanel({ courses, enrollments, lectures, learners, 
   const open = courses.find((c) => c.id === openId);
   const active = new Set(learners.map((l) => l.code));
   const count = (course, status) => enrollments.filter((e) => e.courseId === course.id && e.status === status && active.has(e.userCode)).length;
+
+  const completed = (course) => enrollments.filter((e) => e.courseId === course.id && e.status === 'approved' && active.has(e.userCode)
+    && courseProgress(course, progress, e.userCode, lectures, koreaDay(Date.now())).complete).length;
 
   const run = async (work, done) => {
     setBusy(true);
@@ -112,8 +117,11 @@ export default function CoursePanel({ courses, enrollments, lectures, learners, 
           {form === 'edit' ? (
             <CourseForm key={open.id} course={open} lectures={lectures} busy={busy} onSave={save} onCancel={() => setForm(null)} />
           ) : (
-            <CourseRoster key={open.id} course={open} enrollments={enrollments} learners={learners} names={names}
-              progress={progress} lectures={lectures} busy={busy} onAct={onAct} />
+            <>
+              <CourseRoster key={open.id} course={open} enrollments={enrollments} learners={learners} names={names}
+                progress={progress} lectures={lectures} busy={busy} onAct={onAct} />
+              <SurveyResult result={surveyResults[open.id]} completed={completed(open)} />
+            </>
           )}
         </>
       )}
