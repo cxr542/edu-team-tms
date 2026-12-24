@@ -25,6 +25,7 @@ import {
   rejectRequest, removeEnrollment, removeLectureFromCourses, requestCourse, saveCourse,
 } from './studyCourses.js';
 import { deleteSurveys, listSurveys, saveSurvey, surveyResults } from './studySurveys.js';
+import { createNotice, deleteCourseNotices, deleteNotice, listNotices, listReads, markNoticeRead } from './studyNotices.js';
 import { deleteCertificates, issueCertificate, listCertificates, sheetOf } from './studyCertificates.js';
 import { clearLearnerCookie, createLearnerCookie, isLearnerLoginConfigured, isValidLearnerSession, readLearnerCookie } from './studySession.js';
 
@@ -253,6 +254,32 @@ async function isCourseComplete({ store, backend }, role, course) {
   return courseProgress(course, progress, role.userCode, lectures, koreaDay(Date.now())).complete;
 }
 
+/** 이 수강생에게 보이는 공지: 전체 공지와, 수강이 승인된 과정의 공지. */
+async function noticesFor(client, role) {
+  const [notices, { courses, enrollments }] = await Promise.all([listNotices(client), coursesFor(client, role)]);
+  const mine = new Set(enrollments.filter((e) => e.userCode === role.userCode && e.status === 'approved').map((e) => e.courseId));
+  return notices
+    .filter((n) => !n.courseId || mine.has(n.courseId))
+    .map((n) => ({ ...n, courseName: courses.find((c) => c.id === n.courseId)?.name || '' }));
+}
+
+/** 관리자에게는 읽은 사람 이름 없이 지금 대상 가운데 몇 명이 읽었는지만 보낸다. */
+async function noticeCounts(client, role) {
+  const [notices, reads, accounts, { courses, enrollments }] = await Promise.all([listNotices(client), listReads(client), accountsFor(client, role), coursesFor(client, role)]);
+  const active = accounts.filter((a) => a.active).map((a) => a.userCode);
+  return notices.map((n) => {
+    const targets = new Set(n.courseId
+      ? active.filter((code) => enrollments.some((e) => e.courseId === n.courseId && e.userCode === code && e.status === 'approved'))
+      : active);
+    return {
+      ...n,
+      courseName: courses.find((c) => c.id === n.courseId)?.name || '',
+      readCount: reads.filter((r) => r.noticeId === n.id && targets.has(r.userCode)).length,
+      targetCount: targets.size,
+    };
+  });
+}
+
 /** 목록에는 퀴즈가 있는지만 싣는다. 문제와 정답은 담지 않는다. */
 async function withQuizFlag(backend, lectures) {
   const ids = new Set((await backend.getAll('quizzes')).map((q) => q.id));
@@ -366,6 +393,7 @@ const ACTIONS = {
     // 조사 테이블을 만들기 전에도 과정 삭제는 끝나야 한다.
     await deleteSurveys(client, a.id).catch((err) => console.error('[study-room] survey cleanup failed:', err.message));
     await deleteCertificates(client, a.id).catch((err) => console.error('[study-room] certificate cleanup failed:', err.message));
+    await deleteCourseNotices(client, a.id).catch((err) => console.error('[study-room] notice cleanup failed:', err.message));
   },
   async assignCourse({ client }, role, a) {
     requireAdmin(role);
@@ -407,6 +435,30 @@ const ACTIONS = {
     const course = await requireMyCourse(client, role, a.courseId);
     if (!(await isCourseComplete({ store, backend }, role, course))) throw new Error('과정을 완료한 뒤에 발급할 수 있습니다.');
     return sheetOf(await issueCertificate(client, { courseId: course.id, userCode: role.userCode, name: role.name, course: course.name }));
+  },
+  // 공지 테이블을 만들기 전에도 현황은 열려야 해서, 읽지 못하면 공지가 없는 것으로 본다.
+  async notices({ client }, role) {
+    try {
+      if (role.isAdmin) return await noticeCounts(client, role);
+      const [notices, reads] = await Promise.all([noticesFor(client, role), listReads(client)]);
+      const read = new Set(reads.filter((r) => r.userCode === role.userCode).map((r) => r.noticeId));
+      return notices.map((n) => ({ ...n, read: read.has(n.id) }));
+    } catch (err) {
+      console.error('[study-room] notices unavailable:', err.message);
+      return [];
+    }
+  },
+  async postNotice({ client }, role, a) {
+    requireAdmin(role);
+    return createNotice(client, a, (await coursesFor(client, role)).courses.map((c) => c.id));
+  },
+  async deleteNotice({ client }, role, a) {
+    requireAdmin(role);
+    await deleteNotice(client, a.id);
+  },
+  async readNotice({ client }, role, a) {
+    if (role.isAdmin || !(await noticesFor(client, role)).some((n) => n.id === a.id)) throw new Refused(403, DENIED);
+    await markNoticeRead(client, a.id, role.userCode);
   },
   async posts({ store, client }, role, a) {
     await requireLecture(client, role, a.lectureId);

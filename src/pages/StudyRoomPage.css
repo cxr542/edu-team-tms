@@ -61,9 +61,11 @@ ul.study-card { list-style: none; margin: 0; }
 .study-dialog[open] { display: flex; }
 .study-cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 1.25rem; align-items: start; }
 @media (max-width: 900px) { .study-cols { grid-template-columns: 1fr; } }
-.study-tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--border-color); margin-bottom: 0.9rem; position: sticky; top: 0; z-index: 5; background: var(--bg-primary); }
-.study-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 0.6rem 1rem; font: inherit; font-size: 1.1rem; font-weight: 700; color: var(--text-secondary); cursor: pointer; }
+.study-tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--border-color); margin-bottom: 0.9rem; position: sticky; top: 0; z-index: 5; background: var(--bg-primary); overflow-x: auto; }
+.study-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 0.6rem 1rem; font: inherit; font-size: 1.1rem; font-weight: 700; color: var(--text-secondary); cursor: pointer; flex: none; white-space: nowrap; }
+.study-tabs button:focus-visible { outline-offset: -2px; }
 .study-tabs button[aria-pressed="true"] { color: var(--primary); border-bottom-color: var(--primary); }
+@media (max-width: 480px) { .study-tabs button { padding: 0.55rem 0.6rem; font-size: 1rem; } }
 .study-slide { display: block; width: 100%; height: auto; aspect-ratio: auto; background: #fff; border: 1px solid var(--border-color); margin-bottom: 0.75rem; }
 .study-viewer { width: 100vw; height: 100vh; height: 100dvh; max-width: 100vw; max-height: 100dvh; margin: 0; border: 0; padding: 0.75rem; display: none; flex-direction: column; gap: 0.75rem; background: var(--bg-secondary); }
 .study-viewer[open] { display: flex; }
@@ -84,6 +86,11 @@ ul.study-card { list-style: none; margin: 0; }
 .study-survey { border-top: 1px solid var(--border-color); margin-top: 0.9rem; padding-top: 0.9rem; }
 .study-survey h4 { margin: 0; }
 .study-scale { display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; }
+.study-notices { list-style: none; padding-top: 0.5rem; padding-bottom: 0.5rem; margin-top: 0; }
+.study-notices .study-post:last-child { border-bottom: 0; }
+.study-notice__title { background: none; border: 0; padding: 0.25rem 0; font: inherit; color: inherit; text-align: left; width: 100%; cursor: pointer; overflow-wrap: anywhere; }
+.study-notice__title:focus-visible { outline: 2px solid var(--primary, #000080); outline-offset: 2px; }
+.study-notice__new { color: var(--primary, #000080); }
 .study-cert-layer { position: fixed; inset: 0; z-index: 1000; overflow: auto; background: var(--bg-primary); padding: 1rem; }
 .study-cert-tools { max-width: 640px; margin: 0 auto 1rem; }
 /* 종이는 화면 테마와 상관없이 흰 바탕에 검은 글자다. */
