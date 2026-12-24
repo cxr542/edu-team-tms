@@ -768,3 +768,78 @@ describe('course certificate', () => {
     expect((await admin('room', {}, { client })).data.certificateNos).toEqual({});
   });
 });
+
+describe('study room notices', () => {
+  const post = (extra = {}) => admin('postNotice', { title: '안내', body: '내용', courseId: '', ...extra });
+  const addTest1 = () => createAccount(db, { loginId: 'test1', name: '이시험', virtual: true }, 2);
+  const asTest1 = async (action, args) => {
+    const res = { headers: {}, setHeader() {}, end(b) { this.body = JSON.parse(b); } };
+    await handleStudyRoom({ method: 'POST', headers: { referer: `${ORIGIN}/admin`, cookie: cookie() }, body: { action, args, as: 'test1' } }, res, db);
+    return res.body;
+  };
+
+  it('shows a notice for everyone to each learner, and a course notice only to its members', async () => {
+    await addTest1();
+    const id = await lecture();
+    const courseId = (await admin('saveCourse', { name: '입문', lectureIds: [id], kind: 'open' })).data;
+    await admin('assignCourse', { courseId, userCode: 'test1' });
+    await post({ title: '전체 안내' });
+    await new Promise((r) => setTimeout(r, 5)); // 최신 순을 확인하려면 올린 시각이 달라야 한다.
+    await post({ title: '과정 안내', courseId });
+    expect((await yhkim('notices')).data.map((n) => n.title)).toEqual(['전체 안내']);
+    expect((await asTest1('notices')).data.map((n) => [n.title, n.courseName, n.read])).toEqual([['과정 안내', '입문', false], ['전체 안내', '', false]]);
+  });
+
+  it('records a read once and gives the admin counts, not names', async () => {
+    await addTest1();
+    const noticeId = (await post()).data;
+    expect((await yhkim('readNotice', { id: noticeId })).ok).toBe(true);
+    expect((await yhkim('readNotice', { id: noticeId })).ok).toBe(true);
+    expect((await yhkim('notices')).data[0].read).toBe(true);
+    expect((await asTest1('notices')).data[0].read).toBe(false);
+    const [row] = (await admin('notices')).data;
+    expect(row).toMatchObject({ title: '안내', body: '내용', courseId: '', readCount: 1, targetCount: 2 });
+    expect(JSON.stringify(row)).not.toContain('김윤형');
+  });
+
+  it('lets only the admin write, and only members read a course notice', async () => {
+    await addTest1();
+    const id = await lecture();
+    const courseId = (await admin('saveCourse', { name: '입문', lectureIds: [id], kind: 'open' })).data;
+    const noticeId = (await post({ courseId })).data;
+    expect((await yhkim('postNotice', { title: 'a', body: 'b', courseId: '' })).status).toBe(403);
+    expect((await yhkim('deleteNotice', { id: noticeId })).status).toBe(403);
+    expect((await yhkim('readNotice', { id: noticeId })).status).toBe(403);
+    expect((await admin('readNotice', { id: noticeId })).status).toBe(403);
+  });
+
+  it('checks the input', async () => {
+    expect((await post({ title: ' ' })).message).toBe('제목을 80자 안으로 적어 주세요.');
+    expect((await post({ title: 'a'.repeat(81) })).status).toBe(400);
+    expect((await post({ body: '' })).message).toBe('내용을 2,000자 안으로 적어 주세요.');
+    expect((await post({ body: 'a'.repeat(2001) })).status).toBe(400);
+    expect((await post({ courseId: 'none' })).message).toBe('과정을 찾을 수 없습니다.');
+  });
+
+  it('removes reads with the notice, and course notices with the course', async () => {
+    const id = await lecture();
+    const courseId = (await admin('saveCourse', { name: '입문', lectureIds: [id], kind: 'open' })).data;
+    await admin('assignCourse', { courseId, userCode: 'A' });
+    const first = (await post()).data;
+    const second = (await post({ courseId })).data;
+    await yhkim('readNotice', { id: first });
+    await yhkim('readNotice', { id: second });
+    expect((await db.from('study_notice_reads').select('data')).data).toHaveLength(2);
+    await admin('deleteNotice', { id: first });
+    await admin('deleteCourse', { id: courseId });
+    expect((await db.from('study_notices').select('data')).data).toEqual([]);
+    expect((await db.from('study_notice_reads').select('data')).data).toEqual([]);
+  });
+
+  it('shows no notices before the tables exist', async () => {
+    const from = db.from;
+    const client = { ...db, from: (t) => (t.startsWith('study_notice') ? { select: async () => ({ data: null, error: { message: 'no table' } }) } : from(t)) };
+    expect((await yhkim('notices', {}, { client })).data).toEqual([]);
+    expect((await admin('notices', {}, { client })).data).toEqual([]);
+  });
+});

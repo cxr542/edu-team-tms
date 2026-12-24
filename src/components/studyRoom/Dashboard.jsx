@@ -3,6 +3,7 @@ import { studyStore } from '../../hooks/useStudyRoom.js';
 import { courseRows, learnerCourses, summarize } from '../../utils/studyDashboard.js';
 import { koreaDay } from '../../utils/studyCourses.js';
 import { statusOf } from '../../utils/studyStore.js';
+import LearnerNotices from './Notices.jsx';
 
 const percentText = (value) => (value === null ? '-' : `${value}%`);
 const dueText = (day) => (day ? `${Number(day.slice(5, 7))}월 ${Number(day.slice(8, 10))}일` : '없음');
@@ -170,7 +171,14 @@ export default function Dashboard({ role, onOpen, onOpenCourse }) {
 
   if (error) return <p className="study-error" role="alert">{error}</p>;
   if (!data) return <p>불러오는 중입니다.</p>;
-  if (!role.isAdmin) return <MyDashboard data={data} raw={data.raw} code={role.userCode} onOpen={onOpen} onOpenCourse={onOpenCourse} />;
+  if (!role.isAdmin) {
+    return (
+      <>
+        <LearnerNotices />
+        <MyDashboard data={data} raw={data.raw} code={role.userCode} onOpen={onOpen} onOpenCourse={onOpenCourse} />
+      </>
+    );
+  }
   return <AdminDashboard data={data} onOpen={onOpen} />;
 }
 

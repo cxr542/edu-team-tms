@@ -2,7 +2,7 @@
 import { makeFakeSupabase } from './fakeSupabase.mjs';
 
 export function makeFakeStudySupabase() {
-  const db = makeFakeSupabase({ study_lectures: [], study_files: [], study_progress: [], study_posts: [], study_labs: [], study_quizzes: [], study_users: [], study_courses: [], study_enrollments: [], study_surveys: [], study_certificates: [] });
+  const db = makeFakeSupabase({ study_lectures: [], study_files: [], study_progress: [], study_posts: [], study_labs: [], study_quizzes: [], study_users: [], study_courses: [], study_enrollments: [], study_surveys: [], study_certificates: [], study_notices: [], study_notice_reads: [] });
   const objects = new Map(); // path -> size
   const storage = {
     failRemove: false,

@@ -7,6 +7,7 @@ import LabPanel from '../components/studyRoom/LabPanel.jsx';
 import LectureDetail from '../components/studyRoom/LectureDetail.jsx';
 import LectureForm from '../components/studyRoom/LectureForm.jsx';
 import LectureList from '../components/studyRoom/LectureList.jsx';
+import NoticePanel from '../components/studyRoom/NoticePanel.jsx';
 import { koreaDay } from '../utils/studyCourses.js';
 import LearnerLogin from '../components/studyRoom/LearnerLogin.jsx';
 import UserPanel from '../components/studyRoom/UserPanel.jsx';
@@ -88,8 +89,9 @@ function StudyRoom({ role: { isAdmin, userCode: routeCode, as }, onViewAs, onExi
       )}
       <div className="study-tabs" role="group" aria-label="학습실 구분">
         <button type="button" aria-pressed={view.name === 'dashboard'} onClick={toDashboard}>{isAdmin ? '현황' : '내 현황'}</button>
-        <button type="button" aria-pressed={!['lab', 'dashboard', 'users', 'courses'].includes(view.name)} onClick={openList}>{isAdmin ? '강의' : '과정'}</button>
+        <button type="button" aria-pressed={!['lab', 'dashboard', 'users', 'courses', 'notices'].includes(view.name)} onClick={openList}>{isAdmin ? '강의' : '과정'}</button>
         {isAdmin && <button type="button" aria-pressed={view.name === 'courses'} onClick={() => { setView({ name: 'courses' }); reload(); }}>과정</button>}
+        {isAdmin && <button type="button" aria-pressed={view.name === 'notices'} onClick={() => { setView({ name: 'notices' }); reload(); }}>공지</button>}
         <button type="button" aria-pressed={view.name === 'lab'} onClick={() => setView({ name: 'lab' })}>실험실</button>
         {isAdmin && <button type="button" aria-pressed={view.name === 'users'} onClick={() => setView({ name: 'users' })}>수강생</button>}
       </div>
@@ -100,6 +102,8 @@ function StudyRoom({ role: { isAdmin, userCode: routeCode, as }, onViewAs, onExi
         <LabPanel role={role} items={lab} onChanged={reload} />
       ) : view.name === 'courses' && role.isAdmin ? (
         <CoursePanel courses={courses} enrollments={enrollments} lectures={lectures} learners={learners} names={names} progress={progress} surveyResults={surveyResults} certificateNos={certificateNos} onChanged={reload} />
+      ) : view.name === 'notices' && role.isAdmin ? (
+        <NoticePanel courses={courses} />
       ) : view.name === 'users' && role.isAdmin ? (
         <UserPanel onChanged={reload} onViewAs={onViewAs} />
       ) : view.name === 'dashboard' ? (
