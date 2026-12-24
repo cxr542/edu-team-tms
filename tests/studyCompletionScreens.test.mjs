@@ -23,4 +23,10 @@ describe('lecture screen completion status', () => {
     expect(view(undefined, true)).not.toContain('읽음');
     expect(view(undefined, true)).not.toContain('학습 중');
   });
+
+  it('puts a distinct status badge right next to the title', () => {
+    expect(view({ done: true, seen: [] })).toMatch(/<h2>개요<\/h2><span class="study-status study-status--done">/);
+    expect(view({ seen: [] })).toMatch(/<h2>개요<\/h2><span class="study-status">/);
+    expect(view(undefined, true)).not.toContain('study-status');
+  });
 });
