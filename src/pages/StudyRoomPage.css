@@ -55,6 +55,7 @@ ul.study-card { list-style: none; margin: 0; }
 .study-title { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem; }
 .study-status { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.85rem; border: 1px solid var(--border-color); border-radius: 999px; font-size: 1rem; font-weight: 700; color: var(--text-secondary); }
 .study-status--done { color: var(--color-success); background: var(--color-success-bg); border-color: var(--color-success); }
+.study-form > .study-status { align-self: flex-start; }
 .study-error { color: var(--color-danger); }
 .study-dialog { margin: auto; border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.25rem; max-width: 26rem; display: none; flex-direction: column; gap: 0.75rem; }
 .study-dialog[open] { display: flex; }
