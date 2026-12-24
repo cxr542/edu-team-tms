@@ -51,8 +51,8 @@ describe('study accounts', () => {
     await createAccount(db, { loginId: 'later', name: '나중', password }, 2);
     await createAccount(db, { loginId: 'yhkim', name: '먼저', password }, 1);
     expect(await listAccounts(db)).toEqual([
-      { id: 'yhkim', name: '먼저', active: true, userCode: 'A' },
-      { id: 'later', name: '나중', active: true, userCode: 'later' },
+      { id: 'yhkim', name: '먼저', active: true, userCode: 'A', virtual: false },
+      { id: 'later', name: '나중', active: true, userCode: 'later', virtual: false },
     ]);
     await setAccountActive(db, 'later', false);
     expect((await getAccount(db, 'later')).active).toBe(false);

@@ -77,3 +77,21 @@ describe('course summary on the admin dashboard', () => {
     expect(rows).toEqual({ pending: 1, courses: [{ id: 'c', name: '입문', members: 2, completed: 1 }] });
   });
 });
+
+describe('virtual learner row', () => {
+  const users = [{ id: 'yhkim', name: '김윤형', active: true, virtual: false }, { id: 'test1', name: '이시험', active: true, virtual: true }];
+  const rows = () => render(UserTable, { users, onReset: noop, onToggle: noop, onViewAs: noop }).split('</tr>');
+
+  it('offers to view as a virtual learner instead of resetting a password', () => {
+    const [, real, virtual] = rows();
+    expect(real).toContain('비밀번호 재설정');
+    expect(real).not.toContain('이 수강생으로 보기');
+    expect(virtual).toContain('>이 수강생으로 보기</button>');
+    expect(virtual).not.toContain('비밀번호 재설정');
+    expect(virtual).toContain('로그인 없음');
+  });
+
+  it('does not offer it for a stopped virtual learner', () => {
+    expect(render(UserTable, { users: [{ ...users[1], active: false }], onReset: noop, onToggle: noop, onViewAs: noop })).not.toContain('이 수강생으로 보기');
+  });
+});
