@@ -7,6 +7,11 @@
 
 ## 2026-12-24
 
+### [수정] fix(study): 내 현황 카드를 누르면 해당 내용만 표시
+
+- fix(study): 내 현황 카드를 누르면 해당 내용만 표시
+- PR #372: https://github.com/cxr542/edu-team-tms/pull/372
+
 ### [신규] feat(study-room): 현황 카드에서 상세로 이동, 현황으로 돌아가기
 
 - feat(study-room): 현황 카드에서 상세로 이동, 현황으로 돌아가기
