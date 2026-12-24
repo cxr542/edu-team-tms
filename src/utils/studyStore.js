@@ -2,10 +2,19 @@
  * 학습실의 저장 규칙. 저장 방식은 backend 로 주입받는다(서버의 Supabase).
  * backend: get(store, key), getAll(store), batch([{ type, store, key, value }]) — batch 는 순서대로 실행하며, 트랜잭션이 아닐 수 있다.
  */
-import { coverage } from './studyCompletion.js';
+import { coverage, meetsRule, mergeRanges } from './studyCompletion.js';
 import { lectureFileIds, STUDY_LANGS } from './studyLangs.js';
 
 const DENIED = '권한이 없습니다.';
+const MAX_SECONDS = 86400;
+const MAX_RANGES = 500;
+
+/** 브라우저가 보낸 재생 구간 중 영상 길이 안의 올바른 것만 남긴다. */
+const cleanRanges = (ranges, duration) =>
+  (Array.isArray(ranges) ? ranges.slice(0, MAX_RANGES) : [])
+    .filter((r) => Array.isArray(r) && Number.isFinite(r[0]) && Number.isFinite(r[1]))
+    .map(([start, end]) => [Math.max(0, start), Math.min(duration, end)])
+    .filter(([start, end]) => start < end);
 
 export function statusOf(progress, pages) {
   if (progress?.done) return '완료';
@@ -108,13 +117,28 @@ export function createStudyStore(backend, { now = () => Date.now(), newId = () =
     };
     ops.push(put('lectures', row));
 
-    if (before && input.slides) {
-      for (const p of await of('progress', row.id)) {
-        ops.push(put('progress', { ...p, seen: p.seen.filter((n) => n <= row.pages), done: false }));
-      }
-    }
+    if (before) ops.push(...(await resetProgress(row, input)));
     await commit([...ops, ...obsolete]);
     return row.id;
+  }
+
+  /** 자료를 바꾸면 그 자료로 쌓은 학습 기록을 지운다. 슬라이드를 바꾸면 처음부터 다시 학습한다. */
+  async function resetProgress(row, input) {
+    const videos = [
+      ...(input.video !== undefined ? ['ko'] : []),
+      ...STUDY_LANGS.map(({ code }) => code).filter((code) => {
+        const next = input.langs?.[code];
+        return next === null || next?.video !== undefined;
+      }),
+    ];
+    if (!input.slides && videos.length === 0) return [];
+    return (await of('progress', row.id)).map((p) => {
+      if (input.slides) {
+        return put('progress', { ...p, seen: p.seen.filter((n) => n <= row.pages), read: [], watched: {}, done: false });
+      }
+      const watched = Object.fromEntries(Object.entries(p.watched || {}).filter(([code]) => !videos.includes(code)));
+      return put('progress', { ...p, watched });
+    });
   }
 
   async function deleteLecture(role, id) {
@@ -132,14 +156,17 @@ export function createStudyStore(backend, { now = () => Date.now(), newId = () =
 
   async function updateProgress(role, lectureId, change) {
     requireUser(role);
-    if (role.isAdmin) return; // 관리자는 학습 진도를 남기지 않는다
+    if (role.isAdmin) return undefined; // 관리자는 학습 진도를 남기지 않는다
     const lecture = await backend.get('lectures', lectureId);
     if (!lecture) return;
     const id = progressId(lectureId, role.userCode);
     const current = (await backend.get('progress', id)) || { id, lectureId, userCode: role.userCode, seen: [], done: false };
     const next = change(current, lecture);
+    if (!next) return current;
     // 현황 탭의 「최근 학습」에 쓴다.
-    if (next) await commit([put('progress', { ...next, updatedAt: now() })]);
+    const saved = { ...next, updatedAt: now() };
+    await commit([put('progress', saved)]);
+    return saved;
   }
 
   const markSeen = (role, lectureId, page) =>
@@ -149,7 +176,29 @@ export function createStudyStore(backend, { now = () => Date.now(), newId = () =
       return { ...p, seen: [...new Set([...p.seen, page])].sort((a, b) => a - b) };
     });
 
-  const setDone = (role, lectureId, done) => updateProgress(role, lectureId, (p) => ({ ...p, done: Boolean(done) }));
+  // 한 번 완료되면 되돌리지 않는다. 자료를 바꿀 때만 resetProgress 가 해제한다.
+  const judge = (next, pages) => ({ ...next, done: Boolean(next.done) || meetsRule(next, pages) });
+
+  // slidesId·videoId 는 화면이 보고 있던 자료다. 그사이 바뀌었으면 새 자료의 학습으로 치지 않는다.
+  const markRead = (role, lectureId, slidesId, pages) =>
+    updateProgress(role, lectureId, (p, lecture) => {
+      if (slidesId !== lecture.slidesId || !Array.isArray(pages)) return null;
+      const valid = pages.filter((n) => Number.isInteger(n) && n >= 1 && n <= lecture.pages);
+      if (valid.length === 0) return null;
+      const read = [...new Set([...(p.read || []), ...valid])].sort((a, b) => a - b);
+      return judge({ ...p, read }, lecture.pages);
+    });
+
+  const markWatched = (role, lectureId, lang, videoId, duration, ranges) =>
+    updateProgress(role, lectureId, (p, lecture) => {
+      const current = lang === 'ko' ? lecture.videoId : lecture.langs?.[lang]?.videoId;
+      if (!current || videoId !== current) return null;
+      if (!(Number.isFinite(duration) && duration > 0 && duration <= MAX_SECONDS)) return null;
+      const added = cleanRanges(ranges, duration);
+      if (added.length === 0) return null;
+      const merged = mergeRanges([...(p.watched?.[lang]?.ranges || []), ...added]);
+      return judge({ ...p, watched: { ...p.watched, [lang]: { duration, ranges: merged } } }, lecture.pages);
+    });
 
   async function addPost(role, lectureId, body, parentId = null) {
     requireUser(role);
@@ -215,7 +264,8 @@ export function createStudyStore(backend, { now = () => Date.now(), newId = () =
     saveLecture: serial(saveLecture),
     deleteLecture: serial(deleteLecture),
     markSeen: serial(markSeen),
-    setDone: serial(setDone),
+    markRead: serial(markRead),
+    markWatched: serial(markWatched),
     addPost: serial(addPost),
     editPost: serial(editPost),
     deletePost: serial(deletePost),

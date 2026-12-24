@@ -192,6 +192,18 @@ describe('study room learner login', () => {
   });
 });
 
+describe('study room completion', () => {
+  it('records read pages for the learner only and no longer lets anyone set done', async () => {
+    const id = await lecture();
+    const slidesId = (await admin('room')).data.lectures[0].slidesId;
+    expect((await admin('markRead', { lectureId: id, slidesId, pages: [1, 2, 3] })).data).toBeNull();
+    expect(db.tables.study_progress || []).toEqual([]);
+    expect((await yhkim('setDone', { lectureId: id, done: true })).status).toBe(400);
+    const { data } = await yhkim('markRead', { lectureId: id, slidesId, pages: [1, 2, 3] });
+    expect(data).toMatchObject({ read: [1, 2, 3], done: true, userCode: 'A' });
+  });
+});
+
 describe('study room dashboard', () => {
   it('gives the admin learners, progress with the study time and every post', async () => {
     const id = await lecture();
@@ -370,7 +382,8 @@ describe('study room api course access', () => {
       ['posts', { lectureId: other.id }],
       ['fileUrl', { id: other.fileId }],
       ['markSeen', { lectureId: other.id, page: 1 }],
-      ['setDone', { lectureId: other.id, done: true }],
+      ['markRead', { lectureId: other.id, slidesId: 'x', pages: [1] }],
+      ['markWatched', { lectureId: other.id, lang: 'ko', videoId: 'x', duration: 10, ranges: [[0, 10]] }],
       ['addPost', { lectureId: other.id, body: '몰래' }],
       ['editPost', { id: other.post, body: '몰래' }],
       ['deletePost', { id: other.post }],
