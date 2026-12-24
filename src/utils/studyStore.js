@@ -2,14 +2,15 @@
  * 학습실의 저장 규칙. 저장 방식은 backend 로 주입받는다(서버의 Supabase).
  * backend: get(store, key), getAll(store), batch([{ type, store, key, value }]) — batch 는 순서대로 실행하며, 트랜잭션이 아닐 수 있다.
  */
+import { coverage } from './studyCompletion.js';
 import { lectureFileIds, STUDY_LANGS } from './studyLangs.js';
 
 const DENIED = '권한이 없습니다.';
 
 export function statusOf(progress, pages) {
   if (progress?.done) return '완료';
-  const seen = progress?.seen?.length || 0;
-  return seen ? `${seen} / ${pages}` : '시작 전';
+  const ratio = coverage(progress, pages);
+  return ratio || progress?.seen?.length ? `진행 중 ${Math.floor(ratio * 100)}%` : '시작 전';
 }
 
 function requireAdmin(role) {

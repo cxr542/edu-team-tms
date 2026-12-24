@@ -29,9 +29,10 @@ function setup() {
 }
 
 describe('statusOf', () => {
-  it('shows done, seen count, or not started', () => {
+  it('shows done, read share, or not started', () => {
     expect(statusOf(undefined, 12)).toBe('시작 전');
-    expect(statusOf({ seen: [1, 2, 3], done: false }, 12)).toBe('3 / 12');
+    expect(statusOf({ seen: [1], done: false }, 12)).toBe('진행 중 0%');
+    expect(statusOf({ seen: [1], read: [1, 2, 3] }, 12)).toBe('진행 중 25%');
     expect(statusOf({ seen: [1], done: true }, 12)).toBe('완료');
   });
 });
