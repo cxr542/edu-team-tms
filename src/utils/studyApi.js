@@ -104,6 +104,7 @@ export function createStudyApi(fetchFn) {
     requestCourse: serial((courseId) => call('requestCourse', { courseId })),
     cancelRequest: serial((courseId) => call('cancelRequest', { courseId })),
     submitSurvey: serial((courseId, scores, comment) => call('submitSurvey', { courseId, scores, comment })),
+    issueCertificate: serial((courseId) => call('certificate', { courseId })),
     loadRoom: () => call('room'),
     loadDashboard: () => call('dashboard'),
     listPosts: (lectureId) => call('posts', { lectureId }),

@@ -15,7 +15,7 @@ const ACTS = {
 };
 
 /** 관리자 「과정」 탭: 개설·수정·삭제, 배정, 승인·반려, 제외. */
-export default function CoursePanel({ courses, enrollments, lectures, learners, names, progress, surveyResults = {}, onChanged }) {
+export default function CoursePanel({ courses, enrollments, lectures, learners, names, progress, surveyResults = {}, certificateNos = {}, onChanged }) {
   const [openId, setOpenId] = useState('');
   const [form, setForm] = useState(null); // null | 'new' | 'edit'
   const [confirm, setConfirm] = useState(null);
@@ -119,7 +119,7 @@ export default function CoursePanel({ courses, enrollments, lectures, learners, 
           ) : (
             <>
               <CourseRoster key={open.id} course={open} enrollments={enrollments} learners={learners} names={names}
-                progress={progress} lectures={lectures} busy={busy} onAct={onAct} />
+                progress={progress} lectures={lectures} certificates={certificateNos} busy={busy} onAct={onAct} />
               <SurveyResult result={surveyResults[open.id]} completed={completed(open)} />
             </>
           )}

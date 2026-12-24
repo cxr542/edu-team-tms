@@ -689,3 +689,82 @@ describe('course survey', () => {
     expect((await admin('room', {}, { client })).data.surveyResults).toEqual({});
   });
 });
+
+describe('course certificate', () => {
+  const finish = (lectureId, userCode = 'A') => db.from('study_progress').upsert([{ id: `${lectureId}:${userCode}`, data: { id: `${lectureId}:${userCode}`, lectureId, userCode, seen: [], done: true } }]);
+  async function course() {
+    const id = await lecture();
+    const courseId = (await admin('room')).data.courses[0].id;
+    return { id, courseId };
+  }
+  const year = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 4);
+  const addTest1 = async (courseId) => {
+    await createAccount(db, { loginId: 'test1', name: '이시험', virtual: true }, 2);
+    await admin('assignCourse', { courseId, userCode: 'test1' });
+  };
+  const asTest1 = async (action, args, client = db) => {
+    const res = { headers: {}, setHeader() {}, end(b) { this.body = JSON.parse(b); } };
+    await handleStudyRoom({ method: 'POST', headers: { referer: `${ORIGIN}/admin`, cookie: cookie() }, body: { action, args, as: 'test1' } }, res, client);
+    return res.body;
+  };
+
+  it('issues only to a learner who finished the course, with a snapshot of the names', async () => {
+    const { id, courseId } = await course();
+    expect((await yhkim('certificate', { courseId })).message).toBe('과정을 완료한 뒤에 발급할 수 있습니다.');
+    await finish(id);
+    const first = (await yhkim('certificate', { courseId })).data;
+    expect(first).toEqual({ no: `${year()}-0001`, name: '김윤형', course: '과정', issuedOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+    await admin('saveCourse', { id: courseId, name: '바뀐 이름', lectureIds: [id], kind: 'assigned' });
+    await db.from('study_progress').delete().eq('id', `${id}:A`);
+    expect((await yhkim('certificate', { courseId })).data).toEqual(first);
+    expect((await yhkim('room')).data.myCertificates).toEqual({ [courseId]: first });
+  });
+
+  it('numbers in order and shows the numbers only to the admin', async () => {
+    const { id, courseId } = await course();
+    await addTest1(courseId);
+    await finish(id);
+    await finish(id, 'test1');
+    await yhkim('certificate', { courseId });
+    expect((await asTest1('certificate', { courseId })).data).toMatchObject({ no: `${year()}-0002`, name: '이시험' });
+    expect((await admin('room')).data.certificateNos).toEqual({ [`${courseId}:A`]: `${year()}-0001`, [`${courseId}:test1`]: `${year()}-0002` });
+    const mine = (await yhkim('room')).data;
+    expect(mine.certificateNos).toBeUndefined();
+    expect(mine.myCertificates[courseId].no).toBe(`${year()}-0001`);
+  });
+
+  it('takes the next number when another server used it first', async () => {
+    const { id, courseId } = await course();
+    await finish(id);
+    const from = db.from;
+    let refused = 0;
+    const client = { ...db, from: (t) => {
+      const q = from(t);
+      if (t !== 'study_certificates') return q;
+      const insert = q.insert;
+      q.insert = (rows) => (refused++ ? insert(rows) : { then: (ok) => ok({ data: null, error: { code: '23505', message: 'duplicate key' } }) });
+      return q;
+    } };
+    expect((await yhkim('certificate', { courseId }, { client })).ok).toBe(true);
+    expect(refused).toBe(2);
+  });
+
+  it('refuses a course the learner is not in and the admin, and drops records with the course', async () => {
+    const { id, courseId } = await course();
+    await finish(id);
+    const other = (await admin('saveCourse', { name: '다른 과정', lectureIds: [id], kind: 'open' })).data;
+    expect((await yhkim('certificate', { courseId: other })).status).toBe(403);
+    expect((await admin('certificate', { courseId })).status).toBe(403);
+    await yhkim('certificate', { courseId });
+    await admin('deleteCourse', { id: courseId });
+    expect((await db.from('study_certificates').select('data')).data).toEqual([]);
+  });
+
+  it('still opens the rooms before the certificate table exists', async () => {
+    await course();
+    const from = db.from;
+    const client = { ...db, from: (t) => (t === 'study_certificates' ? { select: async () => ({ data: null, error: { message: 'no table' } }) } : from(t)) };
+    expect((await yhkim('room', {}, { client })).data.myCertificates).toEqual({});
+    expect((await admin('room', {}, { client })).data.certificateNos).toEqual({});
+  });
+});

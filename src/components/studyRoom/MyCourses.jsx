@@ -1,14 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { courseProgress } from '../../utils/studyCourses.js';
 import { statusOf } from '../../utils/studyStore.js';
+import Certificate from './Certificate.jsx';
 import CourseSurvey from './CourseSurvey.jsx';
 
 const dueText = (day) => `${Number(day.slice(5, 7))}월 ${Number(day.slice(8, 10))}일까지`;
 
 /** 수강생 「과정」 탭: 내 과정의 강의와, 신청할 수 있는 과정. */
-export default function MyCourses({ courses, openCourses, lectures, progress, userCode, today, onOpen, onRequest, onCancel, focusId, surveys = {}, onSurvey }) {
+export default function MyCourses({ courses, openCourses, lectures, progress, userCode, today, onOpen, onRequest, onCancel, focusId, surveys = {}, onSurvey, certificates = {}, onCertificate }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [shown, setShown] = useState(null); // 열어 둔 수료증
+  const opener = useRef(null);
 
   // 현황에서 고른 과정으로 바로 내려간다.
   useEffect(() => {
@@ -28,6 +31,12 @@ export default function MyCourses({ courses, openCourses, lectures, progress, us
     } finally {
       setBusy(false);
     }
+  };
+
+  // 발급하는 동안 버튼이 비활성화되어 초점을 잃으므로, 닫을 때 누른 버튼으로 직접 돌려놓는다.
+  const closeCertificate = () => {
+    setShown(null);
+    setTimeout(() => opener.current?.focus(), 0);
   };
 
   if (courses.length === 0 && openCourses.length === 0) {
@@ -63,6 +72,16 @@ export default function MyCourses({ courses, openCourses, lectures, progress, us
                 </li>
               ))}
             </ol>
+            {(state.complete || certificates[c.id]) && (
+              <div className="study-actions">
+                <button type="button" className="study-btn study-btn--ghost" disabled={busy}
+                  onClick={(e) => {
+                    opener.current = e.currentTarget;
+                    if (certificates[c.id]) setShown(certificates[c.id]);
+                    else run(async () => setShown(await onCertificate(c.id)));
+                  }}>수료증 보기</button>
+              </div>
+            )}
             {(state.complete || surveys[c.id]) && (
               <CourseSurvey course={c} answer={surveys[c.id]} busy={busy}
                 onSubmit={(scores, comment) => run(() => onSurvey(c.id, scores, comment))} />
@@ -92,6 +111,7 @@ export default function MyCourses({ courses, openCourses, lectures, progress, us
           </ul>
         </>
       )}
+      {shown && <Certificate certificate={shown} onClose={closeCertificate} />}
     </>
   );
 }
