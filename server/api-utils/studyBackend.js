@@ -7,7 +7,15 @@ const TABLES = {
   progress: 'study_progress',
   posts: 'study_posts',
   lab: 'study_labs',
+  quizzes: 'study_quizzes',
 };
+
+// 퀴즈 테이블은 나중에 추가됐다. 아직 만들지 않은 환경에서는 「퀴즈 없음」이다. 다른 오류는 그대로 실패한다.
+const NO_TABLE = ['42P01', 'PGRST205'];
+function rowsOf(store, result) {
+  if (store === 'quizzes' && NO_TABLE.includes(result.error?.code)) return [];
+  return unwrap(result) || [];
+}
 
 export class StudyBackendError extends Error {}
 
@@ -18,8 +26,8 @@ function unwrap({ data, error }) {
 
 export function createSupabaseStudyBackend(client) {
   const table = (store) => client.from(TABLES[store]);
-  const get = async (store, key) => unwrap(await table(store).select('data').eq('id', key))?.[0]?.data;
-  const getAll = async (store) => (unwrap(await table(store).select('data')) || []).map((row) => row.data);
+  const get = async (store, key) => rowsOf(store, await table(store).select('data').eq('id', key))[0]?.data;
+  const getAll = async (store) => rowsOf(store, await table(store).select('data')).map((row) => row.data);
 
   async function put(store, key, value) {
     let data = value;

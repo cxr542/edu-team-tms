@@ -4,11 +4,16 @@
  */
 import { coverage, meetsRule, mergeRanges } from './studyCompletion.js';
 import { lectureFileIds, STUDY_LANGS } from './studyLangs.js';
+import { cleanQuestions, grade, publicQuiz } from './studyQuiz.js';
 
 const DENIED = '권한이 없습니다.';
 const MAX_SECONDS = 86400;
 const MAX_RANGES = 500;
 const STALE = Symbol('stale'); // 화면이 보던 자료가 더는 현재 자료가 아니다
+const NOT_VIEWED = '슬라이드나 영상을 80% 이상 보면 퀴즈를 풀 수 있습니다.';
+
+/** 퀴즈를 풀 수 있는지. 이미 완료한 사람은 다시 보지 않아도 된다. */
+const canTakeQuiz = (progress, pages) => Boolean(progress?.done) || meetsRule(progress, pages);
 
 /** 브라우저가 보낸 재생 구간 중 영상 길이 안의 올바른 것만 남긴다. */
 const cleanRanges = (ranges, duration) =>
@@ -134,13 +139,16 @@ export function createStudyStore(backend, { now = () => Date.now(), newId = () =
       }),
     ];
     if (!input.slides && videos.length === 0) return [];
-    return (await of('progress', row.id)).map((p) => {
+    const quiz = input.slides ? await backend.get('quizzes', row.id) : null;
+    const ops = (await of('progress', row.id)).map((p) => {
       if (input.slides) {
-        return put('progress', { ...p, seen: p.seen.filter((n) => n <= row.pages), read: [], watched: {}, done: false });
+        return put('progress', { ...p, seen: p.seen.filter((n) => n <= row.pages), read: [], watched: {}, quiz: undefined, done: false });
       }
       const watched = Object.fromEntries(Object.entries(p.watched || {}).filter(([code]) => !videos.includes(code)));
       return put('progress', { ...p, watched });
     });
+    // 슬라이드가 바뀌면 문제가 맞는지 관리자가 확인해야 한다.
+    return quiz ? [...ops, put('quizzes', { ...quiz, review: true })] : ops;
   }
 
   async function deleteLecture(role, id) {
@@ -150,6 +158,7 @@ export function createStudyStore(backend, { now = () => Date.now(), newId = () =
     // 파일을 먼저 지운다. 저장소 삭제가 실패하면 강의가 남아 다시 삭제할 수 있다.
     const ops = lectureFileIds(row).map((f) => del('files', f));
     ops.push(del('lectures', id));
+    if (await backend.get('quizzes', id)) ops.push(del('quizzes', id));
     for (const store of ['progress', 'posts']) {
       (await of(store, id)).forEach((r) => ops.push(del(store, r.id)));
     }
@@ -163,7 +172,9 @@ export function createStudyStore(backend, { now = () => Date.now(), newId = () =
     if (!lecture) return;
     const id = progressId(lectureId, role.userCode);
     const current = (await backend.get('progress', id)) || { id, lectureId, userCode: role.userCode, seen: [], done: false };
-    const next = change(current, lecture);
+    // 완료 판정에 필요해 쓰기와 같은 줄에서 읽는다. 읽지 못하면 판정하지 않고 실패한다.
+    const quiz = await backend.get('quizzes', lectureId);
+    const next = change(current, lecture, quiz);
     // 저장하지 않고, 화면이 자료를 다시 읽도록 알려 준다.
     if (next === STALE) return { ...current, stale: true };
     if (!next) return current;
@@ -181,30 +192,83 @@ export function createStudyStore(backend, { now = () => Date.now(), newId = () =
     });
 
   // 한 번 완료되면 되돌리지 않는다. 자료를 바꿀 때만 resetProgress 가 해제한다.
-  const judge = (next, pages) => ({ ...next, done: Boolean(next.done) || meetsRule(next, pages) });
+  const judge = (next, pages, quiz) => ({ ...next, done: Boolean(next.done) || (meetsRule(next, pages) && (!quiz || Boolean(next.quiz?.passed))) });
 
   // slidesId·videoId 는 화면이 보고 있던 자료다. 그사이 바뀌었으면 새 자료의 학습으로 치지 않는다.
   const markRead = (role, lectureId, slidesId, pages) =>
-    updateProgress(role, lectureId, (p, lecture) => {
+    updateProgress(role, lectureId, (p, lecture, quiz) => {
       if (slidesId !== lecture.slidesId) return STALE;
       if (!Array.isArray(pages)) return null;
       const valid = pages.filter((n) => Number.isInteger(n) && n >= 1 && n <= lecture.pages);
       if (valid.length === 0) return null;
       const read = [...new Set([...(p.read || []), ...valid])].sort((a, b) => a - b);
-      return judge({ ...p, read }, lecture.pages);
+      return judge({ ...p, read }, lecture.pages, quiz);
     });
 
   // 슬라이드를 바꿔도 영상 ID는 그대로라, 영상 기록도 슬라이드 ID를 확인해야 옛 화면이 다시 완료시키지 못한다.
   const markWatched = (role, lectureId, lang, videoId, duration, ranges, slidesId) =>
-    updateProgress(role, lectureId, (p, lecture) => {
+    updateProgress(role, lectureId, (p, lecture, quiz) => {
       const current = lang === 'ko' ? lecture.videoId : lecture.langs?.[lang]?.videoId;
       if (slidesId !== lecture.slidesId || !current || videoId !== current) return STALE;
       if (!(Number.isFinite(duration) && duration > 0 && duration <= MAX_SECONDS)) return null;
       const added = cleanRanges(ranges, duration);
       if (added.length === 0) return null;
       const merged = mergeRanges([...(p.watched?.[lang]?.ranges || []), ...added]);
-      return judge({ ...p, watched: { ...p.watched, [lang]: { duration, ranges: merged } } }, lecture.pages);
+      return judge({ ...p, watched: { ...p.watched, [lang]: { duration, ranges: merged } } }, lecture.pages, quiz);
     });
+
+  async function saveQuiz(role, lectureId, questions) {
+    requireAdmin(role);
+    if (!(await backend.get('lectures', lectureId))) throw new Error('강의를 찾을 수 없습니다.');
+    const row = { id: lectureId, version: newId(), questions: cleanQuestions(questions), review: false, updatedAt: now() };
+    await commit([put('quizzes', row)]);
+  }
+
+  async function deleteQuiz(role, lectureId) {
+    requireAdmin(role);
+    const lecture = await backend.get('lectures', lectureId);
+    if (!lecture || !(await backend.get('quizzes', lectureId))) return;
+    // 퀴즈만 남았던 사람은 완료된다.
+    const finished = (await of('progress', lectureId)).filter((p) => !p.done && meetsRule(p, lecture.pages));
+    await commit([del('quizzes', lectureId), ...finished.map((p) => put('progress', { ...p, done: true }))]);
+  }
+
+  /** 관리자는 정답까지, 수강생은 다 본 뒤에 정답 없이 받는다. 퀴즈가 없으면 null. */
+  async function getQuiz(role, lectureId) {
+    requireUser(role);
+    const quiz = await backend.get('quizzes', lectureId);
+    if (!quiz) return null;
+    if (role.isAdmin) return quiz;
+    const lecture = await backend.get('lectures', lectureId);
+    if (!lecture) return null;
+    const progress = await backend.get('progress', progressId(lectureId, role.userCode));
+    if (!canTakeQuiz(progress, lecture.pages)) throw new Error(NOT_VIEWED);
+    return publicQuiz(quiz);
+  }
+
+  async function submitQuiz(role, lectureId, version, answers) {
+    requireUser(role);
+    if (role.isAdmin) throw new Error(DENIED);
+    let result;
+    const progress = await updateProgress(role, lectureId, (p, lecture, quiz) => {
+      if (!quiz || quiz.version !== version) return STALE;
+      if (!canTakeQuiz(p, lecture.pages)) throw new Error(NOT_VIEWED);
+      const { questions } = quiz;
+      const answered = Array.isArray(answers) && answers.length === questions.length
+        && questions.every((q, i) => Number.isInteger(answers[i]) && answers[i] >= 0 && answers[i] < q.options.length);
+      if (!answered) throw new Error('모든 문제에 답해 주세요.');
+      result = grade(questions, answers);
+      const state = {
+        passed: Boolean(p.quiz?.passed) || result.passed,
+        score: result.score,
+        total: result.total,
+        attempts: (p.quiz?.attempts || 0) + 1,
+      };
+      return judge({ ...p, quiz: state }, lecture.pages, quiz);
+    });
+    if (!progress) throw new Error('강의를 찾을 수 없습니다.');
+    return progress.stale ? { stale: true } : { result, progress };
+  }
 
   async function addPost(role, lectureId, body, parentId = null) {
     requireUser(role);
@@ -272,6 +336,10 @@ export function createStudyStore(backend, { now = () => Date.now(), newId = () =
     markSeen: serial(markSeen),
     markRead: serial(markRead),
     markWatched: serial(markWatched),
+    saveQuiz: serial(saveQuiz),
+    deleteQuiz: serial(deleteQuiz),
+    submitQuiz: serial(submitQuiz),
+    getQuiz,
     addPost: serial(addPost),
     editPost: serial(editPost),
     deletePost: serial(deletePost),

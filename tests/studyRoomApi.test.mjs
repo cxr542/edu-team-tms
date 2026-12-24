@@ -505,3 +505,27 @@ describe('study room api refusals', () => {
     expect((await yhkim('room')).data.openCourses.map((c) => [c.status, c.accepting])).toEqual([['rejected', false]]);
   });
 });
+
+describe('quiz table', () => {
+  const broken = (code) => {
+    const reply = Promise.resolve({ data: null, error: { code, message: 'boom' } });
+    const q = { select: () => q, eq: () => q, then: (a, b) => reply.then(a, b) };
+    return { ...db, storage: db.storage, from: (t) => (t === 'study_quizzes' ? q : db.from(t)) };
+  };
+  const readAll = async (id, client) => {
+    const slidesId = db.tables.study_lectures.find((r) => r.id === id).data.slidesId;
+    return yhkim('markRead', { lectureId: id, slidesId, pages: [1, 2, 3] }, { client });
+  };
+
+  it('is treated as no quiz only when the table does not exist yet', async () => {
+    const id = await lecture();
+    expect((await readAll(id, broken('PGRST205'))).data.done).toBe(true);
+  });
+
+  it('refuses to judge completion when the quiz cannot be read', async () => {
+    const id = await lecture();
+    const res = await readAll(id, broken('XX000'));
+    expect(res.status).toBe(500);
+    expect(db.tables.study_progress).toHaveLength(0);
+  });
+});
