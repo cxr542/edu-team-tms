@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
-import { useWeeklyJournal } from '../hooks/useWeeklyJournal';
+import { prepareSupabaseSave, useWeeklyJournal } from '../hooks/useWeeklyJournal';
 import { useImproveProjects } from '../hooks/useImproveProjects';
 import { useKpiOperational } from '../hooks/useKpiOperational';
 import { computeTeamKpi } from '../utils/computeTeamKpi';
@@ -38,11 +38,14 @@ export function JournalProvider({
       kpiOperationalRef.current,
       code
     );
-    return saveJournalSnapshotToSupabase({
+    const prepared = prepareSupabaseSave(storeSnapshot, code, payload);
+    const result = await saveJournalSnapshotToSupabase({
       memberCode: code,
-      payload,
+      payload: prepared.payload,
+      base: prepared.base,
       updatedAt: storeSnapshot?.meta?.memberUpdatedAt?.[code] || null,
     });
+    return { ...result, sentPayload: prepared.payload };
   }, []);
 
   const journal = useWeeklyJournal({
@@ -87,7 +90,6 @@ export function JournalProvider({
     const code = String(memberCode || '').trim() || JOURNAL_LINKED_MEMBER_CODE;
     const memberJournal = journal.memberJournals?.[code];
     const payload = buildMemberJournalSavePayload(memberJournal, kpiApi.kpiOperational, code);
-    const updatedAt = journal.meta?.memberUpdatedAt?.[code] || journal.meta?.updatedAt || null;
 
     if (isMemberJournalEmpty(payload)) {
       return {
@@ -106,11 +108,7 @@ export function JournalProvider({
           error: new Error(JOURNAL_BLOB_POST_DISABLED_MESSAGE),
         };
       }
-      const supabaseMirror = await saveJournalSnapshotToSupabase({
-        memberCode: code,
-        payload,
-        updatedAt,
-      });
+      const supabaseMirror = await journal.saveMemberSnapshotToSupabase(code);
       if (!supabaseMirror.ok) {
         return {
           ok: false,
@@ -128,11 +126,7 @@ export function JournalProvider({
     }
 
     // J7b: best-effort Supabase dual-write after Blob success (when Blob POST still enabled).
-    const supabaseMirror = await saveJournalSnapshotToSupabase({
-      memberCode: code,
-      payload,
-      updatedAt,
-    });
+    const supabaseMirror = await journal.saveMemberSnapshotToSupabase(code);
     return { ...result, source: 'blob', supabaseMirror };
   }, [journal, kpiApi.kpiOperational]);
 

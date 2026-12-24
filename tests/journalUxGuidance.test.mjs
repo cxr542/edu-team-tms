@@ -42,8 +42,7 @@ describe('journal UX guidance', () => {
     expect(journalSource).toContain('Supabase 저장 중');
     expect(journalSource).toContain('Supabase 저장 완료');
     expect(journalSource).toContain('Supabase 미설정');
-    expect(journalSource).toContain('saveJournalSnapshotToSupabase');
-    expect(journalSource).toContain('buildMemberJournalSavePayload');
+    expect(journalSource).toContain('journal.saveMemberSnapshotToSupabase');
     expect(freshnessSource).toContain('원격이 더 최신');
     expect(journalSource).toContain('journal-freshness-hint');
     expect(journalSource).toContain('classifyJournalFreshness');

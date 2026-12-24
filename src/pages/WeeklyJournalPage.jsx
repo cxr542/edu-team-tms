@@ -93,9 +93,7 @@ import {
 } from '../utils/improveProjectLink';
 import { SHOW_BC_JOURNAL_TEAM_SHARE_UI } from '../constants/improveProjectSharingConfig';
 import { IMPROVE_PROJECT_BLOB_SHARE_ENABLED } from '../constants/improveProjectsShare';
-import { buildMemberJournalSavePayload } from '../utils/journalSnapshot';
 import { fetchJournalSnapshot } from '../utils/journalSnapshot';
-import { saveJournalSnapshotToSupabase } from '../utils/supabaseJournalSnapshot';
 import {
   fetchTeamJournalSnapshotFromSupabase,
   getJournalSnapshotFromSupabase,
@@ -119,6 +117,7 @@ import {
 import { useJournalSupabaseFreshness } from '../hooks/useJournalSupabaseFreshness';
 import JournalTaskTitleCombobox from '../components/JournalTaskTitleCombobox';
 import { collectJournalTaskTitles } from '../utils/journalTaskTitleSuggestions';
+import JournalConflictPanel from '../components/JournalConflictPanel';
 import './WeeklyJournalPage.css';
 
 const MEMBER_IMPROVE_PROJECT_CODES = new Set(['B', 'C']);
@@ -135,7 +134,7 @@ const SUPABASE_AUTO_MIRROR_STATUS_LABEL = {
   queued: ' · Supabase 자동 미러 대기',
   saving: ' · Supabase 자동 미러 중',
   saved: ' · Supabase 자동 미러 완료',
-  conflict: ' · Supabase 자동 미러 충돌 — 원격이 더 최신',
+  conflict: ' · Supabase 자동 미러 충돌 — 아래에서 확인해 주세요',
   error: ' · Supabase 자동 미러 실패',
 };
 
@@ -645,16 +644,7 @@ export default function WeeklyJournalPage({ readOnly = false }) {
     }
     const saveCode = memberCode;
     setSupabaseJournalSaveStatus('saving');
-    const payload = buildMemberJournalSavePayload(
-      journal.memberJournals?.[saveCode],
-      journal.kpiOperational,
-      saveCode
-    );
-    const result = await saveJournalSnapshotToSupabase({
-      memberCode: saveCode,
-      payload,
-      updatedAt: journal.meta?.memberUpdatedAt?.[saveCode] || null,
-    });
+    const result = await journal.saveMemberSnapshotToSupabase(saveCode);
 
     if (result.ok) {
       setSupabaseJournalSaveStatus('ok');
@@ -670,7 +660,11 @@ export default function WeeklyJournalPage({ readOnly = false }) {
         remoteUpdatedAt,
         message: '',
       });
-      showToast('Supabase 저장 완료');
+      showToast(
+        result.conflicts?.length
+          ? `저장했습니다. 충돌 ${result.conflicts.length}건을 확인해 주세요`
+          : 'Supabase 저장 완료'
+      );
       return result;
     }
 
@@ -749,9 +743,7 @@ export default function WeeklyJournalPage({ readOnly = false }) {
       freshness === JOURNAL_FRESHNESS_STATUS.equal;
     if (needsConfirm) {
       const confirmed = window.confirm(
-        freshness === JOURNAL_FRESHNESS_STATUS.localNewer
-          ? `${memberLabel} 로컬 일지가 원격보다 더 최신입니다. Supabase 내용으로 덮어쓸까요?`
-          : `${memberLabel} 로컬과 원격 시각이 같습니다. Supabase 내용으로 다시 가져올까요?`
+        `${memberLabel} Supabase 내용을 가져올까요? 저장하지 않은 수정은 유지됩니다.`
       );
       if (!confirmed) {
         setSupabaseJournalPullStatus('idle');
@@ -760,10 +752,7 @@ export default function WeeklyJournalPage({ readOnly = false }) {
       }
     }
 
-    const applied = journal.applyMemberFromSupabase(pullCode, remoteResult.data, {
-      // Explicit pull always applies the remote slice; confirm already covered local-newer/equal.
-      force: true,
-    });
+    const applied = journal.applyMemberFromSupabase(pullCode, remoteResult.data);
     if (!applied?.ok) {
       setSupabaseJournalPullStatus('error');
       showToast('로컬 반영에 실패했습니다');
@@ -1818,6 +1807,15 @@ export default function WeeklyJournalPage({ readOnly = false }) {
                 >
                   {supabaseAutoMirrorHint}
                 </p>
+              )}
+              {(showSupabaseAutoMirrorHint || showSupabaseMirrorTools) && (
+                <JournalConflictPanel
+                  conflicts={journal.meta?.syncConflicts?.[memberCode] || []}
+                  localSlice={journal.memberJournals?.[memberCode]}
+                  onResolve={(conflict, choice) =>
+                    journal.resolveSyncConflict(memberCode, conflict, choice)
+                  }
+                />
               )}
               <p className="journal-status-panel__save">
                 {localSavedAtLabel ? (

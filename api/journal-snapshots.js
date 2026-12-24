@@ -7,6 +7,7 @@ import {
   memberCodeFromReferer,
 } from '../server/api-utils/requestScope.js';
 import { isMemberJournalEmpty } from '../src/utils/journalCloudSnapshot.js';
+import { mergeJournalSlices } from '../src/utils/journalDayMerge.js';
 import { mergeKpiApprovalSlices } from '../src/utils/journalKpiApprovalSlice.js';
 import { normalizeMemberJournalSlice } from '../src/utils/journalMemberStore.js';
 
@@ -233,103 +234,85 @@ function mergeSnapshotPayloadForWrite(payload, currentPayload, memberCode) {
   return nextPayload;
 }
 
-/**
- * Insert or update with optimistic locking on updated_at to close
- * check-then-write races between concurrent POSTs.
- */
-async function writeSnapshotAtomically(client, { memberCode, payload, clientUpdatedAt, updatedAt }) {
-  const { row: current, error: readError } = await readSnapshotRow(client, memberCode);
-  if (readError) {
-    return { ok: false, status: 'error', message: readError.message };
-  }
+const CLIENT_OUTDATED_MESSAGE =
+  '일지 화면이 업데이트되었습니다. 새로고침한 뒤 다시 저장해 주세요.';
+const WRITE_RACE_MESSAGE =
+  'Supabase에 더 최신 업무일지 스냅샷이 있습니다. 최신 원격 상태를 확인한 뒤 다시 저장해 주세요.';
+const MERGE_ATTEMPTS = 2;
 
-  if (isSnapshotWriteStale(current?.updated_at, clientUpdatedAt)) {
-    return {
-      ok: false,
-      status: 'conflict',
-      message:
-        'Supabase에 더 최신 업무일지 스냅샷이 있습니다. 최신 원격 상태를 확인한 뒤 다시 저장해 주세요.',
-      data: current,
-    };
-  }
-
-  const payloadForWrite = mergeSnapshotPayloadForWrite(payload, current?.payload, memberCode);
+/** 현재 행을 읽은 뒤에만 쓴다. lost=true면 그 사이 다른 저장이 끼어든 것. */
+async function writeRow(client, { memberCode, current, payload, updatedAt }) {
+  const values = { payload, payload_version: PAYLOAD_VERSION, updated_at: updatedAt };
+  const columns = 'member_code, payload, payload_version, updated_at';
+  let result;
 
   if (!current) {
-    const { data, error } = await client
+    result = await client
       .from(JOURNAL_SNAPSHOTS_TABLE)
-      .insert({
-        member_code: memberCode,
-        payload: payloadForWrite,
-        payload_version: PAYLOAD_VERSION,
-        updated_at: updatedAt,
-      })
-      .select('member_code, payload, payload_version, updated_at')
+      .insert({ member_code: memberCode, ...values })
+      .select(columns)
       .single();
-
-    if (error) {
-      if (isUniqueViolation(error)) {
-        const raced = await readSnapshotRow(client, memberCode);
-        return {
-          ok: false,
-          status: 'conflict',
-          message:
-            'Supabase에 더 최신 업무일지 스냅샷이 있습니다. 최신 원격 상태를 확인한 뒤 다시 저장해 주세요.',
-          data: raced.row,
-        };
-      }
-      return { ok: false, status: 'error', message: error.message };
-    }
-
-    return {
-      ok: true,
-      status: 'ok',
-      message: 'Journal snapshot saved to Supabase.',
-      data: normalizeSnapshotRow(data),
-    };
-  }
-
-  // Optimistic lock: only overwrite if the row is still the version we just read.
-  let updateQuery = client
-    .from(JOURNAL_SNAPSHOTS_TABLE)
-    .update({
-      payload: payloadForWrite,
-      payload_version: PAYLOAD_VERSION,
-      updated_at: updatedAt,
-    })
-    .eq('member_code', memberCode);
-
-  if (current.updated_at == null) {
-    updateQuery = updateQuery.is('updated_at', null);
+    if (isUniqueViolation(result.error)) return { lost: true };
   } else {
-    updateQuery = updateQuery.eq('updated_at', current.updated_at);
+    let query = client.from(JOURNAL_SNAPSHOTS_TABLE).update(values).eq('member_code', memberCode);
+    query = current.updated_at == null
+      ? query.is('updated_at', null)
+      : query.eq('updated_at', current.updated_at);
+    result = await query.select(columns).maybeSingle();
+    if (!result.error && !result.data) return { lost: true };
   }
 
-  const { data, error } = await updateQuery
-    .select('member_code, payload, payload_version, updated_at')
-    .maybeSingle();
+  if (result.error) return { error: result.error };
+  return { row: normalizeSnapshotRow(result.data) };
+}
 
-  if (error) {
-    return { ok: false, status: 'error', message: error.message };
+/** 항목별 3자 병합 후 저장. 낙관적 잠금에 지면 다시 읽어 한 번 더 병합한다. */
+async function writeMergedSnapshot(client, { memberCode, payload, base }) {
+  let latest = null;
+  for (let attempt = 0; attempt < MERGE_ATTEMPTS; attempt += 1) {
+    const { row: current, error: readError } = await readSnapshotRow(client, memberCode);
+    if (readError) return { ok: false, status: 'error', message: readError.message };
+    latest = current;
+
+    const merged = mergeJournalSlices({
+      base,
+      mine: normalizeMemberJournalSlice(payload),
+      server: normalizeMemberJournalSlice(current?.payload),
+    });
+    const written = await writeRow(client, {
+      memberCode,
+      current,
+      payload: {
+        ...mergeSnapshotPayloadForWrite(payload, current?.payload, memberCode),
+        ...merged.slice,
+      },
+      // 병합 결과는 새 버전이므로 서버 시각을 쓴다.
+      updatedAt: new Date().toISOString(),
+    });
+
+    if (written.error) return { ok: false, status: 'error', message: written.error.message };
+    if (!written.lost) return { ok: true, data: written.row, conflicts: merged.conflicts };
   }
 
-  if (!data) {
-    const raced = await readSnapshotRow(client, memberCode);
-    return {
-      ok: false,
-      status: 'conflict',
-      message:
-        'Supabase에 더 최신 업무일지 스냅샷이 있습니다. 최신 원격 상태를 확인한 뒤 다시 저장해 주세요.',
-      data: raced.row || current,
-    };
-  }
+  const raced = await readSnapshotRow(client, memberCode);
+  return { ok: false, status: 'conflict', message: WRITE_RACE_MESSAGE, data: raced.row || latest };
+}
 
-  return {
-    ok: true,
-    status: 'ok',
-    message: 'Journal snapshot saved to Supabase.',
-    data: normalizeSnapshotRow(data),
-  };
+/** 병합을 모르는 옛 화면은 행이 없을 때만 만들 수 있다. */
+async function insertLegacySnapshot(client, { memberCode, payload, updatedAt }) {
+  const { row: current, error: readError } = await readSnapshotRow(client, memberCode);
+  if (readError) return { ok: false, status: 'error', message: readError.message };
+  if (current) return { ok: false, status: 'client-outdated', message: CLIENT_OUTDATED_MESSAGE };
+
+  const written = await writeRow(client, {
+    memberCode,
+    current: null,
+    payload: mergeSnapshotPayloadForWrite(payload, null, memberCode),
+    updatedAt,
+  });
+  if (written.error) return { ok: false, status: 'error', message: written.error.message };
+  if (written.lost) return { ok: false, status: 'client-outdated', message: CLIENT_OUTDATED_MESSAGE };
+  return { ok: true, data: written.row, conflicts: [] };
 }
 
 /**
@@ -534,15 +517,13 @@ export default async function handler(req, res) {
     }
 
     try {
-      const writeResult = await writeSnapshotAtomically(client, {
-        memberCode,
-        payload,
-        clientUpdatedAt: timestamps.clientUpdatedAt,
-        updatedAt: timestamps.updatedAt,
-      });
+      const base = req.body?.base && typeof req.body.base === 'object' ? req.body.base : null;
+      const writeResult = req.body?.mergeVersion === 1
+        ? await writeMergedSnapshot(client, { memberCode, payload, base })
+        : await insertLegacySnapshot(client, { memberCode, payload, updatedAt: timestamps.updatedAt });
 
       if (!writeResult.ok) {
-        const statusCode = writeResult.status === 'conflict' ? 409 : 500;
+        const statusCode = writeResult.status === 'error' ? 500 : 409;
         return json(res, statusCode, {
           ok: false,
           status: writeResult.status,
@@ -562,6 +543,7 @@ export default async function handler(req, res) {
         status: 'ok',
         message: writeResult.message,
         data: writeResult.data,
+        conflicts: writeResult.conflicts,
       });
     } catch (error) {
       return json(res, 500, {

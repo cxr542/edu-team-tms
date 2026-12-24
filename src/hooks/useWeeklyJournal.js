@@ -3,6 +3,14 @@ import {
   JOURNAL_SEED_ACADEMIZER_SCENARIO,
   KPI_WEEK_MEMOS_ACADEMIZER_SCENARIO,
 } from '../data/journalSeedAcademizerScenario';
+import {
+  applySaveResult,
+  applyServerPull,
+  dropBaseForChanged,
+  resolveConflict,
+  stripSeedEntries,
+} from '../utils/journalMergeState';
+import { createMemberSaveRunner } from '../utils/journalSaveQueue';
 import { JOURNAL_SEED_MAY_2026 } from '../data/journalSeedMay2026';
 import {
   resolveWeekColumnText,
@@ -122,6 +130,33 @@ function mergeViewOnlyIntoStore(store, remote, ownMemberCode) {
   return applyJournalSnapshotViewOnlyImport(store, remote, ownMemberCode);
 }
 
+/** 파일·Blob에서 바뀐 내용은 기준을 지워, 서버와 다르면 충돌로 묻게 한다. */
+function withDroppedBase(prev, next) {
+  const meta = {
+    ...next.meta,
+    syncBase: prev.meta?.syncBase,
+    syncConflicts: prev.meta?.syncConflicts,
+  };
+  return Object.keys(next.memberJournals || {}).reduce(
+    (store, code) => dropBaseForChanged(store, code, prev.memberJournals?.[code]),
+    { ...next, meta }
+  );
+}
+
+let seedSliceCache = null;
+function seedSliceFor(memberCode) {
+  if (memberCode !== JOURNAL_LINKED_MEMBER_CODE) return null;
+  seedSliceCache ||= seedStore().memberJournals[memberCode];
+  return seedSliceCache;
+}
+
+/** 저장 요청에 실을 payload와 기준. */
+export function prepareSupabaseSave(storeSnapshot, memberCode, payload) {
+  const base = storeSnapshot?.meta?.syncBase?.[memberCode] || null;
+  const seed = seedSliceFor(memberCode);
+  return { payload: seed ? stripSeedEntries(payload, seed, base) : payload, base };
+}
+
 function uniqueMembers(memberCodes) {
   return [...new Set([memberCodes].flat().filter(Boolean))];
 }
@@ -232,7 +267,9 @@ export function useWeeklyJournal({
       let previous;
       setStore((prev) => {
         previous = prev;
-        merged = cacheStore(applyRemoteMemberJournalSave(prev, snapshot, memberCode, options));
+        merged = cacheStore(
+          withDroppedBase(prev, applyRemoteMemberJournalSave(prev, snapshot, memberCode, options))
+        );
         return merged;
       });
       setSyncStatus('synced');
@@ -252,12 +289,27 @@ export function useWeeklyJournal({
    * @param {{ force?: boolean }} [options]
    */
   const applyMemberFromSupabaseSnapshot = useCallback(
-    (memberCode, data, options = {}) => {
+    (memberCode, data) => {
       if (!data) {
         return { ok: false, reason: 'empty', changed: false, snapshot: null };
       }
       const remoteSnapshot = buildMemberRemoteSnapshotFromSupabase(memberCode, data);
-      const { merged, changed } = applyMemberCloudSave(memberCode, remoteSnapshot, options);
+      let merged;
+      let changed = false;
+      setStore((prev) => {
+        merged = cacheStore(
+          applyServerPull(
+            prev,
+            memberCode,
+            remoteSnapshot.memberJournals[memberCode],
+            remoteSnapshot.meta.memberUpdatedAt?.[memberCode] || null,
+            seedSliceFor(memberCode)
+          )
+        );
+        changed = JSON.stringify(prev.memberJournals) !== JSON.stringify(merged.memberJournals);
+        return merged;
+      });
+      setSyncStatus('synced');
       return {
         ok: true,
         changed,
@@ -266,7 +318,36 @@ export function useWeeklyJournal({
         store: merged,
       };
     },
-    [applyMemberCloudSave]
+    [cacheStore]
+  );
+
+  const saveRunnerRef = useRef(null);
+  /** 모든 Supabase 저장 경로(자동·수동·팀 공유)가 이 큐를 거친다. */
+  const saveMemberSnapshotToSupabase = useCallback(
+    (memberCode) => {
+      saveRunnerRef.current ||= createMemberSaveRunner({
+        getStore: () => storeRef.current,
+        send: (code, snapshot) => mirrorFnRef.current(code, snapshot),
+        applyResult: (code, sentPayload, result) => {
+          const apply = (prev) =>
+            applySaveResult(prev, code, sentPayload, result, seedSliceFor(code));
+          // 다음 저장이 렌더를 기다리지 않고 새 기준을 읽도록 ref를 먼저 갱신한다.
+          storeRef.current = apply(storeRef.current);
+          setStore((prev) => cacheStore(apply(prev)));
+        },
+      });
+      return saveRunnerRef.current(memberCode);
+    },
+    [cacheStore]
+  );
+
+  const resolveSyncConflict = useCallback(
+    (memberCode, conflict, choice) => {
+      setStore((prev) =>
+        persist(resolveConflict(prev, memberCode, conflict, choice), memberCode)
+      );
+    },
+    [persist]
   );
 
   const applyRemoteSnapshot = useCallback(
@@ -274,7 +355,7 @@ export function useWeeklyJournal({
       let merged;
       let changed = false;
       setStore((prev) => {
-        merged = cacheStore(mergeRemoteIntoStore(prev, snapshot, options));
+        merged = cacheStore(withDroppedBase(prev, mergeRemoteIntoStore(prev, snapshot, options)));
         changed = JSON.stringify(prev.memberJournals) !== JSON.stringify(merged.memberJournals);
         return merged;
       });
@@ -289,7 +370,9 @@ export function useWeeklyJournal({
       let merged;
       let changed = false;
       setStore((prev) => {
-        merged = cacheStore(mergeViewOnlyIntoStore(prev, snapshot, ownMemberCode));
+        merged = cacheStore(
+          withDroppedBase(prev, mergeViewOnlyIntoStore(prev, snapshot, ownMemberCode))
+        );
         changed = JSON.stringify(prev.memberJournals) !== JSON.stringify(merged.memberJournals);
         return merged;
       });
@@ -583,7 +666,11 @@ export function useWeeklyJournal({
             next = updateMemberJournal(next, code, () => cloneMemberJournalSlice(seedSlice));
           });
         }
-        return persist(next, memberCode === TEAM_LEADER_MEMBER_CODE ? ['A', 'B', 'C'] : memberCode);
+        const codes = memberCode === TEAM_LEADER_MEMBER_CODE ? ['A', 'B', 'C'] : [memberCode];
+        // 초기화는 이 브라우저만: 기준을 버려 서버 일지가 삭제되지 않게 한다.
+        const syncBase = { ...next.meta?.syncBase };
+        codes.forEach((code) => delete syncBase[code]);
+        return persist({ ...next, meta: { ...next.meta, syncBase } }, codes);
       });
       return true;
     },
@@ -663,11 +750,11 @@ export function useWeeklyJournal({
       setSupabaseMirrorSaveStatus('saving');
       let hadConflict = false;
       let hadError = false;
-      const currentStore = storeRef.current;
 
       for (const memberCode of members) {
         try {
-          const result = await mirrorFnRef.current(memberCode, currentStore);
+          const result = await saveMemberSnapshotToSupabase(memberCode);
+          if (result?.conflicts?.length) hadConflict = true;
           if (!result?.ok) {
             if (result?.status === 'conflict') {
               hadConflict = true;
@@ -692,7 +779,7 @@ export function useWeeklyJournal({
     }, JOURNAL_SUPABASE_AUTO_MIRROR_DEBOUNCE_MS);
 
     return () => window.clearTimeout(timer);
-  }, [autoMirrorSupabase, pendingSupabaseMembers, readOnly]);
+  }, [autoMirrorSupabase, pendingSupabaseMembers, readOnly, saveMemberSnapshotToSupabase]);
 
   const linkedDays = useMemo(
     () => getMemberDays(JOURNAL_LINKED_MEMBER_CODE),
@@ -727,6 +814,8 @@ export function useWeeklyJournal({
     pullFromCloud,
     saveMemberToCloud,
     applyMemberFromSupabaseSnapshot,
+    saveMemberSnapshotToSupabase,
+    resolveSyncConflict,
     importFromFile,
     importViewOnlyFromFile,
     getStore: () => store,

@@ -5,8 +5,8 @@ import { resolveRemoteSnapshotUpdatedAt } from './journalSupabaseFreshness.js';
 const JOURNAL_SNAPSHOTS_API = '/api/journal-snapshots';
 const PAYLOAD_VERSION = 1;
 
-function result({ ok, status, message, data = null }) {
-  return { ok, status, message, data };
+function result({ ok, status, message, data = null, conflicts }) {
+  return { ok, status, message, data, ...(conflicts ? { conflicts } : {}) };
 }
 
 function hasMemberCode(memberCode) {
@@ -19,6 +19,7 @@ async function callJournalSnapshotsApi({
   scope,
   payload,
   updatedAt,
+  base,
 } = {}) {
   const code = String(memberCode || '').trim();
   let path = JOURNAL_SNAPSHOTS_API;
@@ -35,6 +36,8 @@ async function callJournalSnapshotsApi({
           memberCode: code,
           payload,
           payloadVersion: PAYLOAD_VERSION,
+          mergeVersion: 1,
+          base: base || null,
           ...(updatedAt ? { updatedAt } : {}),
         }
       : null;
@@ -78,6 +81,10 @@ async function callJournalSnapshotsApi({
       });
     }
 
+    if (response.status === 409 && body.status === 'client-outdated') {
+      return result({ ok: false, status: 'client-outdated', message: body.message });
+    }
+
     if (response.status === 409) {
       return result({
         ok: false,
@@ -103,6 +110,7 @@ async function callJournalSnapshotsApi({
       status: body.status || 'ok',
       message: body.message || 'ok',
       data: body.data ?? null,
+      conflicts: body.conflicts,
     });
   } catch (error) {
     return result({
@@ -117,7 +125,7 @@ async function callJournalSnapshotsApi({
  * Save member journal snapshot via /api/journal-snapshots (admin-session + service role).
  * Does not use browser Supabase Auth.
  */
-export async function saveJournalSnapshotToSupabase({ memberCode, payload, updatedAt } = {}) {
+export async function saveJournalSnapshotToSupabase({ memberCode, payload, updatedAt, base } = {}) {
   if (!hasMemberCode(memberCode)) {
     return result({ ok: false, status: 'error', message: 'memberCode is required.' });
   }
@@ -131,6 +139,7 @@ export async function saveJournalSnapshotToSupabase({ memberCode, payload, updat
     memberCode,
     payload,
     updatedAt,
+    base,
   });
 }
 
