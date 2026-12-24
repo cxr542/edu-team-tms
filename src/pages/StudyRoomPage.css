@@ -48,9 +48,10 @@ ul.study-card { list-style: none; margin: 0; }
 .study-stat { text-align: left; font: inherit; color: inherit; cursor: pointer; }
 .study-stat:hover:not(:disabled) { border-color: var(--primary); }
 .study-stat:disabled { cursor: default; }
+.study-stat[aria-pressed="true"] { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
 .study-stat__value { display: block; margin-top: 0.25rem; font-size: 1.6rem; font-weight: 700; }
 .study-back { margin-bottom: 0.6rem; }
-.study-room h2[tabindex], .study-room h3[tabindex] { scroll-margin-top: 4rem; }
+.study-room h3[tabindex] { scroll-margin-top: 4rem; }
 .study-title { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem; }
 .study-status { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.85rem; border: 1px solid var(--border-color); border-radius: 999px; font-size: 1rem; font-weight: 700; color: var(--text-secondary); }
 .study-status--done { color: var(--color-success); background: var(--color-success-bg); border-color: var(--color-success); }
