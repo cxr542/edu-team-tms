@@ -103,7 +103,7 @@ describe('learner screens after review', () => {
     const data = summarize({ learners: ['A'], lectures: [], progress: {}, posts: [], access: {} });
     const html = render(MyDashboard, { data, raw: { lectures: [], progress: {} }, code: 'A', onOpen: noop });
     expect(html).not.toContain('null');
-    expect(html).toContain('<dd>-</dd>');
+    expect(html).toContain('<span class="study-stat__value">-</span>');
   });
 
   it('offers no reapply button once the course stops taking requests', () => {

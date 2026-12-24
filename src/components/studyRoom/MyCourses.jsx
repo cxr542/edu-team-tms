@@ -1,13 +1,21 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { courseProgress } from '../../utils/studyCourses.js';
 import { statusOf } from '../../utils/studyStore.js';
 
 const dueText = (day) => `${Number(day.slice(5, 7))}월 ${Number(day.slice(8, 10))}일까지`;
 
 /** 수강생 「과정」 탭: 내 과정의 강의와, 신청할 수 있는 과정. */
-export default function MyCourses({ courses, openCourses, lectures, progress, userCode, today, onOpen, onRequest, onCancel }) {
+export default function MyCourses({ courses, openCourses, lectures, progress, userCode, today, onOpen, onRequest, onCancel, focusId }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  // 현황에서 고른 과정으로 바로 내려간다.
+  useEffect(() => {
+    if (!focusId) return;
+    const target = document.getElementById(`course-${focusId}`);
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'start' });
+  }, [focusId]);
 
   const run = async (work) => {
     setBusy(true);
@@ -39,7 +47,7 @@ export default function MyCourses({ courses, openCourses, lectures, progress, us
         const rows = c.lectureIds.map((id) => lectures.find((l) => l.id === id)).filter(Boolean);
         return (
           <section className="study-card" key={c.id}>
-            <h3>{c.name}</h3>
+            <h3 id={`course-${c.id}`} tabIndex={-1}>{c.name}</h3>
             <p className="study-hint">
               {c.dueDate ? `${dueText(c.dueDate)} · ` : ''}
               {state.complete ? '완료' : `진도 ${state.percent}%`}

@@ -26,7 +26,20 @@ function Table({ head, rows }) {
   );
 }
 
+/** 누르는 곳이 있는 카드(수강생)는 버튼으로, 없는 카드(관리자)는 정의 목록으로 그린다. */
 function Stats({ items }) {
+  if (items.some(([, , onClick]) => onClick !== undefined)) {
+    return (
+      <div className="study-stats">
+        {items.map(([label, value, onClick]) => (
+          <button type="button" className="study-card study-stat" key={label} disabled={!onClick} onClick={onClick || undefined}>
+            <span className="study-hint">{label}</span>
+            <span className="study-stat__value">{value}</span>
+          </button>
+        ))}
+      </div>
+    );
+  }
   return (
     <dl className="study-stats">
       {items.map(([label, value]) => (
@@ -53,26 +66,44 @@ function Posts({ items, empty, action, onOpen, children }) {
   );
 }
 
+const goTo = (id) => () => {
+  const target = document.getElementById(id);
+  target?.focus({ preventScroll: true });
+  target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+
 /** 수강생 본인의 현황. */
-export function MyDashboard({ data, raw, code, onOpen }) {
-  const { totals, learners: [me], unanswered, replies, next } = data;
+export function MyDashboard({ data, raw, code, onOpen, onOpenCourse }) {
+  const { totals, learners: [me], unanswered, replies, next, last } = data;
   const mine = learnerCourses(raw, code, koreaDay(Date.now()));
   return (
     <>
-      <Stats items={[['완료한 과정', doneText(mine)], ['완료한 강의', `${me.done} / ${totals.lectures}`], ['내 진도', percentText(me.percent)], ['최근 학습', dayOf(me.lastAt)], ['답변 기다리는 글', `${unanswered.length}건`]]} />
+      <Stats items={[
+        ['완료한 과정', doneText(mine), goTo('my-courses')],
+        ['완료한 강의', `${me.done} / ${totals.lectures}`, goTo('my-lectures')],
+        ['내 진도', percentText(me.percent), goTo('my-courses')],
+        ['최근 학습', dayOf(me.lastAt), last ? () => onOpen(last) : null],
+        ['답변 기다리는 글', `${unanswered.length}건`, goTo('my-waiting')],
+      ]} />
       {next && (
         <div className="study-actions">
           <button type="button" className="study-btn" onClick={() => onOpen(next.id)}>이어서 학습: {next.title}</button>
         </div>
       )}
 
-      <h2>내 과정</h2>
+      <h2 id="my-courses" tabIndex={-1}>내 과정</h2>
       {mine.length === 0 ? <p className="study-card">아직 수강 중인 과정이 없습니다.</p> : (
         <Table head={['과정', '진도', '상태', '기한']}
-          rows={mine.map((c) => [c.id, c.name, `${c.percent}%`, c.complete ? '완료' : c.overdue ? '기한 지남' : '진행 중', dueText(c.dueDate)])} />
+          rows={mine.map((c) => [
+            c.id,
+            <button type="button" className="study-link" onClick={() => onOpenCourse(c.id)}>{c.name}</button>,
+            `${c.percent}%`,
+            c.complete ? '완료' : c.overdue ? '기한 지남' : '진행 중',
+            dueText(c.dueDate),
+          ])} />
       )}
 
-      <h2>내 강의</h2>
+      <h2 id="my-lectures" tabIndex={-1}>내 강의</h2>
       {raw.lectures.length === 0 ? <p className="study-card">아직 강의가 없습니다.</p> : (
         <Table head={['강의', '분량', '상태']}
           rows={raw.lectures.map((l) => [
@@ -82,6 +113,16 @@ export function MyDashboard({ data, raw, code, onOpen }) {
             statusOf(raw.progress[`${l.id}:${code}`], l.pages),
           ])} />
       )}
+
+      <h2 id="my-waiting" tabIndex={-1}>답변 기다리는 글</h2>
+      <Posts items={unanswered} empty="답변을 기다리는 글이 없습니다." action="강의에서 보기" onOpen={onOpen}>
+        {(p) => (
+          <>
+            <p className="study-hint">{dayOf(p.createdAt)} · {p.title}</p>
+            <p className="study-post__body">{p.body}</p>
+          </>
+        )}
+      </Posts>
 
       <h2>받은 답변</h2>
       <Posts items={replies} empty="아직 받은 답변이 없습니다." action="강의에서 보기" onOpen={onOpen}>
@@ -96,7 +137,7 @@ export function MyDashboard({ data, raw, code, onOpen }) {
   );
 }
 
-export default function Dashboard({ role, onOpen }) {
+export default function Dashboard({ role, onOpen, onOpenCourse }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
 
@@ -106,7 +147,7 @@ export default function Dashboard({ role, onOpen }) {
 
   if (error) return <p className="study-error" role="alert">{error}</p>;
   if (!data) return <p>불러오는 중입니다.</p>;
-  if (!role.isAdmin) return <MyDashboard data={data} raw={data.raw} code={role.userCode} onOpen={onOpen} />;
+  if (!role.isAdmin) return <MyDashboard data={data} raw={data.raw} code={role.userCode} onOpen={onOpen} onOpenCourse={onOpenCourse} />;
   return <AdminDashboard data={data} onOpen={onOpen} />;
 }
 
