@@ -205,6 +205,12 @@ async function coursesFor(client, role) {
   }
 }
 
+/** 목록에는 퀴즈가 있는지만 싣는다. 문제와 정답은 담지 않는다. */
+async function withQuizFlag(backend, lectures) {
+  const ids = new Set((await backend.getAll('quizzes')).map((q) => q.id));
+  return lectures.map((l) => ({ ...l, hasQuiz: ids.has(l.id) }));
+}
+
 /** 수강생이 볼 수 있는 강의 ID. */
 const myLectureIds = async (client, role) => new Set((await coursesFor(client, role)).access[role.userCode] || []);
 
@@ -256,7 +262,7 @@ const ACTIONS = {
     // 실험 HTML은 크기 때문에 목록에 싣지 않고 열 때 하나씩 내려준다(함수 응답 한도 약 4.5MB).
     return {
       ...(role.isAdmin ? study : await learnerCourses(client, role, study)),
-      lectures: lectures.filter((l) => canSee(l.id)),
+      lectures: await withQuizFlag(backend, lectures.filter((l) => canSee(l.id))),
       lab: lab.map(({ html, ...item }) => ({ ...item, hasHtml: Boolean(html) })),
       progress,
       me: { userCode: role.userCode, name: role.name },
@@ -279,7 +285,7 @@ const ACTIONS = {
       access: role.isAdmin ? study.access : { [role.userCode]: [...allowed] },
       learners: role.isAdmin ? accounts.filter((a) => a.active).map((a) => a.userCode) : [role.userCode],
       names: namesOf(accounts),
-      lectures: lectures.filter((l) => canSee(l.id)),
+      lectures: await withQuizFlag(backend, lectures.filter((l) => canSee(l.id))),
       progress: Object.fromEntries(rows.filter((p) => visible(p) && canSee(p.lectureId)).map((p) => [p.id, p])),
       posts: all.filter((p) => (visible(p) || mine.has(p.parentId)) && canSee(p.lectureId)),
     };
@@ -393,6 +399,16 @@ const ACTIONS = {
     await requireLecture(client, role, a.lectureId);
     return store.markWatched(role, a.lectureId, a.lang, a.videoId, a.duration, a.ranges, a.slidesId);
   },
+  async quiz({ store, client }, role, a) {
+    await requireLecture(client, role, a.lectureId);
+    return store.getQuiz(role, a.lectureId);
+  },
+  async submitQuiz({ store, client }, role, a) {
+    await requireLecture(client, role, a.lectureId);
+    return store.submitQuiz(role, a.lectureId, a.version, a.answers);
+  },
+  saveQuiz: ({ store }, role, a) => store.saveQuiz(role, a.lectureId, a.questions),
+  deleteQuiz: ({ store }, role, a) => store.deleteQuiz(role, a.lectureId),
   async addPost({ store, client }, role, a) {
     await requireLecture(client, role, a.lectureId);
     return store.addPost(role, a.lectureId, a.body, a.parentId || null);
