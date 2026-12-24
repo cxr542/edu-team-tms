@@ -20,9 +20,18 @@ export const watchedRatio = (progress) =>
   Math.max(0, ...Object.values(progress?.watched || {}).map(({ duration, ranges }) =>
     Math.min(1, mergeRanges(ranges).reduce((sum, [start, end]) => sum + end - start, 0) / duration)));
 
-export function coverage(progress, pages) {
+/** 퀴즈가 있는 강의는 통과 전에는 다 봐도 100%가 아니다. */
+export function coverage(progress, pages, hasQuiz = false) {
   if (progress?.done) return 1;
-  return Math.min(1, Math.max((progress?.read?.length || 0) / pages, watchedRatio(progress)));
+  const max = hasQuiz && !progress?.quiz?.passed ? 0.99 : 1;
+  return Math.min(max, Math.max((progress?.read?.length || 0) / pages, watchedRatio(progress)));
+}
+
+/** 평균 진도(%). 끝나지 않은 것이 하나라도 있으면 반올림해도 100이 되지 않는다. */
+export function percentOf(ratios) {
+  if (ratios.length === 0) return 0;
+  const percent = Math.round((ratios.reduce((a, b) => a + b, 0) / ratios.length) * 100);
+  return ratios.every((r) => r >= 1) ? percent : Math.min(99, percent);
 }
 
 export const meetsRule = (progress, pages) =>

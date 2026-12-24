@@ -17,9 +17,10 @@ const cleanRanges = (ranges, duration) =>
     .map(([start, end]) => [Math.max(0, start), Math.min(duration, end)])
     .filter(([start, end]) => start < end);
 
-export function statusOf(progress, pages) {
+export function statusOf(progress, pages, hasQuiz = false) {
   if (progress?.done) return '완료';
-  const ratio = coverage(progress, pages);
+  if (hasQuiz && !progress?.quiz?.passed && meetsRule(progress, pages)) return '퀴즈 남음';
+  const ratio = coverage(progress, pages, hasQuiz);
   return ratio || progress?.seen?.length ? `진행 중 ${Math.floor(ratio * 100)}%` : '시작 전';
 }
 
