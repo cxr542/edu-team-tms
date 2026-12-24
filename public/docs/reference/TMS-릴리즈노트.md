@@ -7,6 +7,11 @@
 
 ## 2026-12-24
 
+### [업데이트] style(study-room): 완료 상태를 제목 옆 배지로 표시
+
+- style(study-room): 완료 상태를 제목 옆 배지로 표시
+- PR #370: https://github.com/cxr542/edu-team-tms/pull/370
+
 ### [신규] feat(study-room): 강의 완료 자동 판정
 
 - feat(study-room): 강의 완료 자동 판정
