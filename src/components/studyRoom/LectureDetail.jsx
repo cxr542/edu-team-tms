@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { studyStore } from '../../hooks/useStudyRoom.js';
 import { COMPLETE_RATIO, neededPages, READ_SECONDS, watchedRatio } from '../../utils/studyCompletion.js';
-import { resumePage } from '../../utils/studyForms.js';
 import { STUDY_LANGS } from '../../utils/studyLangs.js';
 import { createDwellTimer, createSaver, createWatchTracker, showsVideo } from '../../utils/studyTracking.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
@@ -157,7 +156,7 @@ function useStudyTracking({ role, lecture, progress, onChanged }) {
 
 export default function LectureDetail({ role, lecture, progress, names, onBack, onEdit, onChanged }) {
   const [tab, setTab] = useState('slides');
-  const [page, setPage] = useState(() => resumePage(progress, lecture.pages));
+  const [page, setPage] = useState(() => Math.min(progress?.seen.at(-1) || 1, lecture.pages));
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState('');
   const [lang, setLang] = useState('ko');

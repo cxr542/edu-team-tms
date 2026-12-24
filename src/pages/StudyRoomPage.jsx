@@ -50,7 +50,7 @@ function StudyRoom({ role: { isAdmin, userCode: routeCode } }) {
   }, [needsLogin]);
 
   if (loading) return <p>불러오는 중입니다.</p>;
-  if (needsLogin) return <LearnerLogin onDone={reload} loadError={error} />;
+  if (needsLogin) return <LearnerLogin onDone={reload} />;
 
   const onLogout = async () => {
     setLogoutError('');

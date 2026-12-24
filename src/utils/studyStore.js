@@ -176,7 +176,7 @@ export function createStudyStore(backend, { now = () => Date.now(), newId = () =
     updateProgress(role, lectureId, (p, lecture) => {
       if (!Number.isInteger(page) || page < 1 || page > lecture.pages) return null;
       // 다시 본 쪽도 학습 시각은 남긴다.
-      return { ...p, seen: [...new Set([...p.seen, page])].sort((a, b) => a - b), lastPage: page };
+      return { ...p, seen: [...new Set([...p.seen, page])].sort((a, b) => a - b) };
     });
 
   // 한 번 완료되면 되돌리지 않는다. 자료를 바꿀 때만 resetProgress 가 해제한다.
