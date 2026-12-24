@@ -7,6 +7,11 @@
 
 ## 2026-12-24
 
+### [신규] feat(study-room): 강의별 퀴즈, 통과해야 완료
+
+- feat(study-room): 강의별 퀴즈, 통과해야 완료
+- PR #374: https://github.com/cxr542/edu-team-tms/pull/374
+
 ### [수정] fix: 점검에서 확인한 장부·KPI·공지 버그 수정
 
 - fix: 점검에서 확인한 장부·KPI·공지 버그 수정
