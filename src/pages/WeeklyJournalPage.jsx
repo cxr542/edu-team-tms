@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { resolveMemberCategories, resolveMemberWeekColumnTemplate } from '../utils/journalMemberPrefs';
 import { useJournal, useTeamKpiMetrics } from '../context/JournalProvider';
+import { prepareSupabaseSave } from '../hooks/useWeeklyJournal';
 import { kpi2TileTooltip, summarizeKpi2ForDisplay } from '../utils/kpi2Display';
 import { useJournalPeriod } from '../hooks/useJournalPeriod';
 import {
@@ -650,11 +651,14 @@ export default function WeeklyJournalPage({ readOnly = false }) {
       journal.kpiOperational,
       saveCode
     );
+    const prepared = prepareSupabaseSave(journal.getStore(), saveCode, payload);
     const result = await saveJournalSnapshotToSupabase({
       memberCode: saveCode,
-      payload,
+      payload: prepared.payload,
+      base: prepared.base,
       updatedAt: journal.meta?.memberUpdatedAt?.[saveCode] || null,
     });
+    journal.applySupabaseSaveResult(saveCode, prepared.payload, result);
 
     if (result.ok) {
       setSupabaseJournalSaveStatus('ok');
@@ -670,7 +674,11 @@ export default function WeeklyJournalPage({ readOnly = false }) {
         remoteUpdatedAt,
         message: '',
       });
-      showToast('Supabase 저장 완료');
+      showToast(
+        result.conflicts?.length
+          ? `저장했습니다. 충돌 ${result.conflicts.length}건을 확인해 주세요`
+          : 'Supabase 저장 완료'
+      );
       return result;
     }
 
@@ -749,9 +757,7 @@ export default function WeeklyJournalPage({ readOnly = false }) {
       freshness === JOURNAL_FRESHNESS_STATUS.equal;
     if (needsConfirm) {
       const confirmed = window.confirm(
-        freshness === JOURNAL_FRESHNESS_STATUS.localNewer
-          ? `${memberLabel} 로컬 일지가 원격보다 더 최신입니다. Supabase 내용으로 덮어쓸까요?`
-          : `${memberLabel} 로컬과 원격 시각이 같습니다. Supabase 내용으로 다시 가져올까요?`
+        `${memberLabel} Supabase 내용을 가져올까요? 저장하지 않은 수정은 유지됩니다.`
       );
       if (!confirmed) {
         setSupabaseJournalPullStatus('idle');
@@ -760,10 +766,7 @@ export default function WeeklyJournalPage({ readOnly = false }) {
       }
     }
 
-    const applied = journal.applyMemberFromSupabase(pullCode, remoteResult.data, {
-      // Explicit pull always applies the remote slice; confirm already covered local-newer/equal.
-      force: true,
-    });
+    const applied = journal.applyMemberFromSupabase(pullCode, remoteResult.data);
     if (!applied?.ok) {
       setSupabaseJournalPullStatus('error');
       showToast('로컬 반영에 실패했습니다');

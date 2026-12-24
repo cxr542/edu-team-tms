@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
-import { useWeeklyJournal } from '../hooks/useWeeklyJournal';
+import { prepareSupabaseSave, useWeeklyJournal } from '../hooks/useWeeklyJournal';
 import { useImproveProjects } from '../hooks/useImproveProjects';
 import { useKpiOperational } from '../hooks/useKpiOperational';
 import { computeTeamKpi } from '../utils/computeTeamKpi';
@@ -38,11 +38,14 @@ export function JournalProvider({
       kpiOperationalRef.current,
       code
     );
-    return saveJournalSnapshotToSupabase({
+    const prepared = prepareSupabaseSave(storeSnapshot, code, payload);
+    const result = await saveJournalSnapshotToSupabase({
       memberCode: code,
-      payload,
+      payload: prepared.payload,
+      base: prepared.base,
       updatedAt: storeSnapshot?.meta?.memberUpdatedAt?.[code] || null,
     });
+    return { ...result, sentPayload: prepared.payload };
   }, []);
 
   const journal = useWeeklyJournal({
@@ -97,6 +100,18 @@ export function JournalProvider({
       };
     }
 
+    const saveToSupabaseWithBase = async (memberCode, journalPayload, at) => {
+      const prepared = prepareSupabaseSave(journal.getStore(), memberCode, journalPayload);
+      const mirror = await saveJournalSnapshotToSupabase({
+        memberCode,
+        payload: prepared.payload,
+        base: prepared.base,
+        updatedAt: at,
+      });
+      journal.applySupabaseSaveResult(memberCode, prepared.payload, mirror);
+      return mirror;
+    };
+
     // J7d: when Blob POST is demoted, Supabase is the primary team-share write.
     if (!JOURNAL_BLOB_POST_ENABLED) {
       if (!SUPABASE_MANUAL_MIRROR_ENABLED) {
@@ -106,11 +121,7 @@ export function JournalProvider({
           error: new Error(JOURNAL_BLOB_POST_DISABLED_MESSAGE),
         };
       }
-      const supabaseMirror = await saveJournalSnapshotToSupabase({
-        memberCode: code,
-        payload,
-        updatedAt,
-      });
+      const supabaseMirror = await saveToSupabaseWithBase(code, payload, updatedAt);
       if (!supabaseMirror.ok) {
         return {
           ok: false,
@@ -128,11 +139,7 @@ export function JournalProvider({
     }
 
     // J7b: best-effort Supabase dual-write after Blob success (when Blob POST still enabled).
-    const supabaseMirror = await saveJournalSnapshotToSupabase({
-      memberCode: code,
-      payload,
-      updatedAt,
-    });
+    const supabaseMirror = await saveToSupabaseWithBase(code, payload, updatedAt);
     return { ...result, source: 'blob', supabaseMirror };
   }, [journal, kpiApi.kpiOperational]);
 

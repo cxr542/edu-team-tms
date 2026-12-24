@@ -42,6 +42,30 @@ describe('supabaseJournalSnapshot admin API client', () => {
     });
   });
 
+  it('sends mergeVersion and base, and returns conflicts', async () => {
+    fetch.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({ ok: true, status: 'ok', data: null, conflicts: [{ section: 'days', key: 'd1' }] }),
+    });
+    const mod = await loadModule();
+    const res = await mod.saveJournalSnapshotToSupabase({ memberCode: 'B', payload: { days: {} }, base: { days: {} } });
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({ mergeVersion: 1, base: { days: {} } });
+    expect(res.conflicts).toEqual([{ section: 'days', key: 'd1' }]);
+  });
+
+  it('keeps the client-outdated status on 409', async () => {
+    fetch.mockResolvedValueOnce({
+      ok: false,
+      status: 409,
+      json: async () => ({ ok: false, status: 'client-outdated', message: '새로고침' }),
+    });
+    const mod = await loadModule();
+    await expect(
+      mod.saveJournalSnapshotToSupabase({ memberCode: 'B', payload: { days: {} } })
+    ).resolves.toMatchObject({ status: 'client-outdated', message: '새로고침' });
+  });
+
   it('returns an error when payload is missing', async () => {
     const mod = await loadModule();
     await expect(mod.saveJournalSnapshotToSupabase({ memberCode: 'B' })).resolves.toMatchObject({
