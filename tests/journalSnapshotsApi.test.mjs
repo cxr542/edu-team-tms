@@ -1,3 +1,4 @@
+import { buildBaseHashes } from '../src/utils/journalDayMerge.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAdminSessionCookie } from '../server/api-utils/adminSession.js';
 import { KPI_STATUS } from '../src/constants/kpiStatuses.js';
@@ -6,6 +7,7 @@ const fromMock = vi.fn();
 const insertMock = vi.fn();
 const updateMock = vi.fn();
 const selectMock = vi.fn();
+const dayOf = (title) => ({ tasks: [{ id: title, title, hours: 1 }] });
 const eqMock = vi.fn();
 const maybeSingleMock = vi.fn();
 const singleMock = vi.fn();
@@ -199,13 +201,13 @@ describe('journal-snapshots API admin session', () => {
   it('updates with optimistic lock when remote row exists and is not newer', async () => {
     const current = {
       member_code: 'A',
-      payload: { days: { old: true } },
+      payload: { days: { d1: dayOf('old') } },
       payload_version: 1,
       updated_at: '2026-07-09T00:00:00.000Z',
     };
     const saved = {
       ...current,
-      payload: { days: { new: true } },
+      payload: { days: { d1: dayOf('new') } },
       updated_at: '2026-07-09T01:00:00.000Z',
     };
     const { updateEqMember, updateEqUpdatedAt } = mockCurrentReadThenUpdate(current, saved);
@@ -220,7 +222,9 @@ describe('journal-snapshots API admin session', () => {
       },
       body: {
         memberCode: 'A',
-        payload: { days: { new: true } },
+        payload: { days: { d1: dayOf('new') } },
+        mergeVersion: 1,
+        base: buildBaseHashes(current.payload),
         updatedAt: saved.updated_at,
       },
     };
@@ -234,9 +238,9 @@ describe('journal-snapshots API admin session', () => {
       data: { member_code: 'A', updated_at: saved.updated_at },
     });
     expect(updateMock).toHaveBeenCalledWith({
-      payload: { days: { new: true } },
+      payload: expect.objectContaining({ days: { d1: dayOf('new') } }),
       payload_version: 1,
-      updated_at: saved.updated_at,
+      updated_at: expect.any(String),
     });
     expect(updateEqMember).toHaveBeenCalledWith('member_code', 'A');
     expect(updateEqUpdatedAt).toHaveBeenCalledWith('updated_at', current.updated_at);
@@ -309,6 +313,8 @@ describe('journal-snapshots API admin session', () => {
       body: {
         memberCode: 'B',
         payload: incomingPayload,
+        mergeVersion: 1,
+        base: buildBaseHashes(current.payload),
         updatedAt: saved.updated_at,
       },
     };
@@ -317,9 +323,9 @@ describe('journal-snapshots API admin session', () => {
 
     expect(res.statusCode).toBe(200);
     expect(updateMock).toHaveBeenCalledWith({
-      payload: expectedPayload,
+      payload: expect.objectContaining(expectedPayload),
       payload_version: 1,
-      updated_at: saved.updated_at,
+      updated_at: expect.any(String),
     });
     expect(JSON.parse(res.body).data.payload.kpiApproval.months['2026-07'].monthly01.status).toBe(
       KPI_STATUS.APPROVED
@@ -393,6 +399,8 @@ describe('journal-snapshots API admin session', () => {
       body: {
         memberCode: 'B',
         payload: incomingPayload,
+        mergeVersion: 1,
+        base: buildBaseHashes(current.payload),
         updatedAt: saved.updated_at,
       },
     };
@@ -401,9 +409,9 @@ describe('journal-snapshots API admin session', () => {
 
     expect(res.statusCode).toBe(200);
     expect(updateMock).toHaveBeenCalledWith({
-      payload: incomingPayload,
+      payload: expect.objectContaining(incomingPayload),
       payload_version: 1,
-      updated_at: saved.updated_at,
+      updated_at: expect.any(String),
     });
     expect(JSON.parse(res.body).data.payload.kpiApproval.months['2026-07'].monthly01.status).toBe(
       KPI_STATUS.SUBMITTED
@@ -414,7 +422,7 @@ describe('journal-snapshots API admin session', () => {
     expect(insertMock).not.toHaveBeenCalled();
   });
 
-  it('rejects a stale snapshot write when Supabase has a newer row', async () => {
+  it('rejects a client without mergeVersion when a row exists', async () => {
     const current = {
       member_code: 'B',
       payload: { days: { '2026-07-09': { tasks: [{ id: 'remote' }] } } },
@@ -446,14 +454,14 @@ describe('journal-snapshots API admin session', () => {
     expect(res.statusCode).toBe(409);
     expect(JSON.parse(res.body)).toMatchObject({
       ok: false,
-      status: 'conflict',
-      data: { member_code: 'B', updated_at: current.updated_at },
+      status: 'client-outdated',
+      message: '일지 화면이 업데이트되었습니다. 새로고침한 뒤 다시 저장해 주세요.',
     });
     expect(insertMock).not.toHaveBeenCalled();
     expect(updateMock).not.toHaveBeenCalled();
   });
 
-  it('returns conflict when optimistic lock update matches zero rows', async () => {
+  it('returns conflict when the optimistic lock misses twice', async () => {
     const current = {
       member_code: 'A',
       payload: { days: { old: true } },
@@ -469,7 +477,7 @@ describe('journal-snapshots API admin session', () => {
     const readMaybeSingle = vi
       .fn()
       .mockResolvedValueOnce({ data: current, error: null })
-      .mockResolvedValueOnce({ data: raced, error: null });
+      .mockResolvedValue({ data: raced, error: null });
     const readEq = vi.fn().mockReturnValue({ maybeSingle: readMaybeSingle });
     const updateMaybeSingle = vi.fn().mockResolvedValue({ data: null, error: null });
     const updateSelect = vi.fn().mockReturnValue({ maybeSingle: updateMaybeSingle });
@@ -477,10 +485,10 @@ describe('journal-snapshots API admin session', () => {
     const updateEqMember = vi.fn().mockReturnValue({ eq: updateEqUpdatedAt });
     updateMock.mockReturnValue({ eq: updateEqMember });
 
-    fromMock
-      .mockReturnValueOnce({ select: vi.fn().mockReturnValue({ eq: readEq }) })
-      .mockReturnValueOnce({ update: updateMock })
-      .mockReturnValueOnce({ select: vi.fn().mockReturnValue({ eq: readEq }) });
+    fromMock.mockReturnValue({
+      select: vi.fn().mockReturnValue({ eq: readEq }),
+      update: updateMock,
+    });
 
     const cookie = createAdminSessionCookie();
     const handler = await loadHandler();
@@ -492,7 +500,8 @@ describe('journal-snapshots API admin session', () => {
       },
       body: {
         memberCode: 'A',
-        payload: { days: { loser: true } },
+        payload: { days: { d1: dayOf('loser') } },
+        mergeVersion: 1,
         updatedAt: '2026-07-09T01:00:00.000Z',
       },
     };
@@ -505,6 +514,70 @@ describe('journal-snapshots API admin session', () => {
       status: 'conflict',
       data: { member_code: 'A', updated_at: raced.updated_at },
     });
+  });
+
+  function mockRow(current, updateResults) {
+    const read = vi.fn().mockResolvedValue({ data: current, error: null });
+    const updateMaybeSingle = vi.fn();
+    updateResults.forEach((r) => updateMaybeSingle.mockResolvedValueOnce({ data: r, error: null }));
+    updateMock.mockReturnValue({
+      eq: () => ({ eq: () => ({ select: () => ({ maybeSingle: updateMaybeSingle }) }) }),
+    });
+    fromMock.mockReturnValue({
+      select: () => ({ eq: () => ({ maybeSingle: read }) }),
+      update: updateMock,
+      insert: vi.fn().mockResolvedValue({ data: null, error: null }),
+    });
+  }
+
+  async function postAdmin(body) {
+    const handler = await loadHandler();
+    const res = createRes();
+    await handler(
+      {
+        method: 'POST',
+        headers: {
+          referer: 'https://edu-team-tms-ten.vercel.app/admin?module=journal',
+          cookie: createAdminSessionCookie(),
+        },
+        body: { memberCode: 'A', mergeVersion: 1, ...body },
+      },
+      res
+    );
+    return { res, json: JSON.parse(res.body) };
+  }
+
+  const row = {
+    member_code: 'A',
+    payload: { days: { d1: dayOf('server1'), d2: dayOf('server2') } },
+    payload_version: 1,
+    updated_at: '2026-07-09T12:00:00.000Z',
+  };
+
+  it('merges a stale client edit without overwriting other days', async () => {
+    mockRow(row, [row]);
+    const { res, json } = await postAdmin({
+      payload: { days: { d1: dayOf('mine'), d2: dayOf('server2') } },
+      base: buildBaseHashes({ days: { d1: dayOf('server1'), d2: dayOf('old2') } }),
+      updatedAt: '2026-07-01T00:00:00.000Z',
+    });
+    expect(res.statusCode).toBe(200);
+    expect(json.conflicts).toEqual([]);
+    expect(updateMock.mock.calls[0][0].payload.days).toEqual({ d1: dayOf('mine'), d2: dayOf('server2') });
+  });
+
+  it('returns conflicts and keeps the server value', async () => {
+    mockRow(row, [row]);
+    const { json } = await postAdmin({ payload: { days: { d1: dayOf('mine') } } });
+    expect(json.conflicts).toEqual([{ section: 'days', key: 'd1', server: dayOf('server1') }]);
+    expect(updateMock.mock.calls[0][0].payload.days.d1).toEqual(dayOf('server1'));
+  });
+
+  it('retries the merge once when the optimistic lock misses', async () => {
+    mockRow(row, [null, row]);
+    const { res } = await postAdmin({ payload: { days: { d3: dayOf('new') } } });
+    expect(res.statusCode).toBe(200);
+    expect(updateMock).toHaveBeenCalledTimes(2);
   });
 
   it('loads a snapshot with a valid admin session', async () => {
