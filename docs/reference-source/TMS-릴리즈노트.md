@@ -7,6 +7,11 @@
 
 ## 2026-12-24
 
+### [신규] feat(study-room): 과정 수료증
+
+- feat(study-room): 과정 수료증
+- PR #378: https://github.com/cxr542/edu-team-tms/pull/378
+
 ### [신규] feat(study-room): 과정 만족도 조사
 
 - feat(study-room): 과정 만족도 조사
