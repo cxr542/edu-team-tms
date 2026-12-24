@@ -260,3 +260,132 @@ describe('study store language versions', () => {
     await save(store, id, { slides: pdf(), pages: 13, langs: { en: null } });
   });
 });
+
+describe('study quizzes', () => {
+  const ox = (answer = 0) => ({ type: 'ox', text: '맞나', answer });
+  const five = [ox(), ox(), ox(), ox(), ox()];
+  const right = [0, 0, 0, 0, 0];
+  const poor = [1, 1, 0, 0, 0];
+
+  async function withQuiz(questions = five) {
+    const base = setup();
+    const id = await base.lecture({ pages: 3 });
+    const slidesId = (await base.backend.get('lectures', id)).slidesId;
+    if (questions) await base.store.saveQuiz(admin, id, questions);
+    const version = () => base.backend.get('quizzes', id).then((q) => q.version);
+    const read = () => base.store.markRead(member, id, slidesId, [1, 2, 3]);
+    const submit = async (answers, who = member) => base.store.submitQuiz(who, id, await version(), answers);
+    const progress = () => base.store.getProgress(id, member.userCode);
+    return { ...base, id, slidesId, version, read, submit, progress };
+  }
+
+  it('퀴즈가 있으면 다 읽어도 완료가 아니고, 통과하면 완료된다', async () => {
+    const q = await withQuiz();
+    expect((await q.read()).done).toBe(false);
+    const res = await q.submit(right);
+    expect(res.result).toMatchObject({ score: 5, total: 5, passed: true, wrong: [] });
+    expect(res.progress.done).toBe(true);
+    expect((await q.progress()).quiz).toEqual({ passed: true, score: 5, total: 5, attempts: 1 });
+  });
+
+  it('보기 전에는 문제를 주지 않고 제출도 받지 않는다', async () => {
+    const q = await withQuiz();
+    await expect(q.store.getQuiz(member, q.id)).rejects.toThrow('80% 이상 보면');
+    await expect(q.submit(right)).rejects.toThrow('80% 이상 보면');
+    expect((await q.progress())?.quiz).toBeUndefined();
+  });
+
+  it('수강생에게는 정답 없이, 관리자에게는 정답과 함께 준다', async () => {
+    const q = await withQuiz();
+    await q.read();
+    expect(JSON.stringify(await q.store.getQuiz(member, q.id))).not.toContain('answer');
+    expect((await q.store.getQuiz(admin, q.id)).questions[0].answer).toBe(0);
+    await expect(q.store.saveQuiz(member, q.id, five)).rejects.toThrow('권한이 없습니다.');
+    await expect(q.store.deleteQuiz(member, q.id)).rejects.toThrow('권한이 없습니다.');
+  });
+
+  it('다시 풀면 횟수가 늘고, 통과는 낮은 점수에도 유지된다', async () => {
+    const q = await withQuiz();
+    await q.read();
+    const first = await q.submit(poor);
+    expect(first.progress).toMatchObject({ done: false, quiz: { passed: false, score: 3, attempts: 1 } });
+    await q.submit(right);
+    expect((await q.submit(poor)).progress).toMatchObject({ done: true, quiz: { passed: true, score: 3, attempts: 3 } });
+  });
+
+  it('잘못된 답과 관리자의 제출은 횟수를 늘리지 않는다', async () => {
+    const q = await withQuiz();
+    await q.read();
+    for (const bad of [[0, 0], [0, 0, 0, 0, 2], [0, 0, 0, 0, null], 'x', undefined]) {
+      await expect(q.submit(bad)).rejects.toThrow('모든 문제에 답해 주세요.');
+    }
+    await expect(q.submit(right, admin)).rejects.toThrow('권한이 없습니다.');
+    expect((await q.progress()).quiz).toBeUndefined();
+  });
+
+  it('퀴즈가 바뀌었으면 채점하지 않는다', async () => {
+    const q = await withQuiz();
+    await q.read();
+    const old = await q.version();
+    await q.store.saveQuiz(admin, q.id, [ox(1)]);
+    expect(await q.store.submitQuiz(member, q.id, old, right)).toEqual({ stale: true });
+    expect((await q.progress()).quiz).toBeUndefined();
+  });
+
+  it('완료한 사람은 퀴즈를 넣어도 완료이고 바로 풀 수 있다', async () => {
+    const q = await withQuiz(null);
+    expect((await q.read()).done).toBe(true);
+    await q.store.saveQuiz(admin, q.id, five);
+    expect((await q.store.getQuiz(member, q.id)).questions).toHaveLength(5);
+    expect((await q.read()).done).toBe(true);
+    expect((await q.submit(poor)).progress.done).toBe(true);
+  });
+
+  it('퀴즈를 지우면 다 본 사람은 완료된다', async () => {
+    const q = await withQuiz();
+    await q.read();
+    await q.store.markRead(other, q.id, q.slidesId, [1]);
+    await q.store.deleteQuiz(admin, q.id);
+    expect((await q.progress()).done).toBe(true);
+    expect((await q.store.getProgress(q.id, other.userCode)).done).toBe(false);
+    expect(await q.store.getQuiz(admin, q.id)).toBeNull();
+    expect(await q.store.getQuiz(member, q.id)).toBeNull();
+  });
+
+  it('퀴즈 삭제가 중간에 실패해도 다시 지우면 완료 처리된다', async () => {
+    const q = await withQuiz();
+    await q.read();
+    const real = q.backend.batch.bind(q.backend);
+    let fail = true;
+    // Supabase 처럼 순서대로 실행하다가 진도 쓰기에서 한 번 실패한다.
+    q.backend.batch = async (ops) => {
+      for (const op of ops) {
+        if (fail && op.store === 'progress') { fail = false; throw new Error('network'); }
+        await real([op]);
+      }
+    };
+    await expect(q.store.deleteQuiz(admin, q.id)).rejects.toThrow('저장하지 못했습니다.');
+    await q.store.deleteQuiz(admin, q.id);
+    expect((await q.progress()).done).toBe(true);
+    expect(await q.store.getQuiz(admin, q.id)).toBeNull();
+  });
+
+  it('한국어 슬라이드를 바꾸면 통과를 지우고 문제 확인을 요청한다', async () => {
+    const q = await withQuiz();
+    await q.read();
+    await q.submit(right);
+    await q.store.saveLecture(admin, { id: q.id, title: '개요', pages: 3, slides: pdf() });
+    const progress = await q.progress();
+    expect(progress.done).toBe(false);
+    expect(progress.quiz).toBeUndefined();
+    expect((await q.store.getQuiz(admin, q.id)).review).toBe(true);
+    await q.store.saveQuiz(admin, q.id, five);
+    expect((await q.store.getQuiz(admin, q.id)).review).toBe(false);
+  });
+
+  it('강의를 지우면 퀴즈도 지운다', async () => {
+    const q = await withQuiz();
+    await q.store.deleteLecture(admin, q.id);
+    expect(await q.backend.get('quizzes', q.id)).toBeUndefined();
+  });
+});

@@ -505,3 +505,71 @@ describe('study room api refusals', () => {
     expect((await yhkim('room')).data.openCourses.map((c) => [c.status, c.accepting])).toEqual([['rejected', false]]);
   });
 });
+
+describe('quiz table', () => {
+  const broken = (code) => {
+    const reply = Promise.resolve({ data: null, error: { code, message: 'boom' } });
+    const q = { select: () => q, eq: () => q, then: (a, b) => reply.then(a, b) };
+    return { ...db, storage: db.storage, from: (t) => (t === 'study_quizzes' ? q : db.from(t)) };
+  };
+  const readAll = async (id, client) => {
+    const slidesId = db.tables.study_lectures.find((r) => r.id === id).data.slidesId;
+    return yhkim('markRead', { lectureId: id, slidesId, pages: [1, 2, 3] }, { client });
+  };
+
+  it('is treated as no quiz only when the table does not exist yet', async () => {
+    const id = await lecture();
+    expect((await readAll(id, broken('PGRST205'))).data.done).toBe(true);
+  });
+
+  it('refuses to judge completion when the quiz cannot be read', async () => {
+    const id = await lecture();
+    const res = await readAll(id, broken('XX000'));
+    expect(res.status).toBe(500);
+    expect(db.tables.study_progress).toHaveLength(0);
+  });
+});
+
+describe('quiz api', () => {
+  const questions = [{ type: 'ox', text: '맞나', answer: 0 }];
+  async function withQuiz() {
+    const id = await lecture();
+    expect((await admin('saveQuiz', { lectureId: id, questions })).ok).toBe(true);
+    const slidesId = db.tables.study_lectures.find((r) => r.id === id).data.slidesId;
+    const read = () => yhkim('markRead', { lectureId: id, slidesId, pages: [1, 2, 3] });
+    return { id, read };
+  }
+
+  it('refuses the quiz of a lecture outside my courses', async () => {
+    const { id } = await withQuiz();
+    db.tables.study_enrollments.length = 0;
+    for (const action of ['quiz', 'submitQuiz']) {
+      const res = await yhkim(action, { lectureId: id, version: 'v', answers: [0] });
+      expect([res.status, res.code], action).toEqual([403, 'lecture-denied']);
+    }
+  });
+
+  it('lets only the admin write quizzes', async () => {
+    const { id } = await withQuiz();
+    expect((await yhkim('saveQuiz', { lectureId: id, questions })).status).toBe(403);
+    expect((await yhkim('deleteQuiz', { lectureId: id })).status).toBe(403);
+  });
+
+  it('flags lectures with a quiz and never sends answers to a learner', async () => {
+    const { id, read } = await withQuiz();
+    const early = await yhkim('quiz', { lectureId: id });
+    expect([early.ok, early.status]).toEqual([false, 400]);
+    await read();
+    const quiz = await yhkim('quiz', { lectureId: id });
+    const sent = await yhkim('submitQuiz', { lectureId: id, version: quiz.data.version, answers: [0] });
+    expect(sent.data.progress.done).toBe(true);
+    const room = await yhkim('room');
+    const dashboard = await yhkim('dashboard');
+    expect(room.data.lectures[0].hasQuiz).toBe(true);
+    expect(dashboard.data.lectures[0].hasQuiz).toBe(true);
+    for (const res of [room, dashboard, quiz, sent]) expect(JSON.stringify(res)).not.toContain('"answer"');
+    expect((await admin('quiz', { lectureId: id })).data.questions[0].answer).toBe(0);
+    await admin('deleteQuiz', { lectureId: id });
+    expect((await yhkim('room')).data.lectures[0].hasQuiz).toBe(false);
+  });
+});

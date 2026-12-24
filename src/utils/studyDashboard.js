@@ -1,9 +1,7 @@
 /** 관리자 현황 탭의 계산. 진도는 완료면 100%, 아니면 읽은 쪽과 영상 시청 비율 중 큰 값이다. */
-import { coverage as ratio } from './studyCompletion.js';
+import { coverage as ratio, percentOf } from './studyCompletion.js';
 import { courseProgress, koreaDay } from './studyCourses.js';
 import { STUDY_ADMIN_CODE } from './studyRoomAccess.js';
-
-const percentOf = (ratios) => (ratios.length ? Math.round((ratios.reduce((a, b) => a + b, 0) / ratios.length) * 100) : 0);
 
 /** 과정별 수강·완료 인원과 승인 대기 건수. 중지한 계정은 세지 않는다. */
 export function courseRows({ courses, enrollments, lectures, progress, learners }) {
@@ -64,7 +62,7 @@ export function summarize({ learners, lectures, progress, posts, access }) {
       code,
       ...(access ? { lectures: mine.length } : {}),
       done: rows.filter((p) => p?.done).length,
-      percent: average(mine.map((l) => ratio(of(l.id, code), l.pages))),
+      percent: average(mine.map((l) => ratio(of(l.id, code), l.pages, l.hasQuiz))),
       lastAt: Math.max(0, ...rows.map((p) => p?.updatedAt || 0)) || null,
       posts: posts.filter((p) => p.userCode === code).length,
     };
@@ -77,7 +75,7 @@ export function summarize({ learners, lectures, progress, posts, access }) {
       title: l.title,
       ...(access ? { learners: members.length } : {}),
       done: members.filter((code) => of(l.id, code)?.done).length,
-      percent: average(members.map((code) => ratio(of(l.id, code), l.pages))),
+      percent: average(members.map((code) => ratio(of(l.id, code), l.pages, l.hasQuiz))),
       posts: posts.filter((p) => p.lectureId === l.id && learners.includes(p.userCode)).length,
     };
   });

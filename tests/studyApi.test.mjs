@@ -121,3 +121,18 @@ describe('study api lecture refusal', () => {
     expect(count).toBe(1);
   });
 });
+
+describe('study api client quizzes', () => {
+  it('sends the four quiz requests with their arguments', async () => {
+    const sent = [];
+    const keep = (args) => (sent.push(args), reply(null));
+    const { fetchFn, calls } = fakeFetch({ quiz: keep, saveQuiz: keep, deleteQuiz: keep, submitQuiz: keep });
+    const api = createStudyApi(fetchFn);
+    await api.getQuiz('l');
+    await api.saveQuiz({}, 'l', [1]);
+    await api.submitQuiz({}, 'l', 'v', [0]);
+    await api.deleteQuiz({}, 'l');
+    expect(calls).toEqual(['quiz', 'saveQuiz', 'submitQuiz', 'deleteQuiz']);
+    expect(sent).toEqual([{ lectureId: 'l' }, { lectureId: 'l', questions: [1] }, { lectureId: 'l', version: 'v', answers: [0] }, { lectureId: 'l' }]);
+  });
+});

@@ -4,5 +4,6 @@ drop table if exists public.study_files;
 drop table if exists public.study_progress;
 drop table if exists public.study_posts;
 drop table if exists public.study_labs;
+drop table if exists public.study_quizzes;
 
 -- 저장소 'study-room' 은 Supabase 대시보드의 Storage에서 비운 뒤 삭제한다.

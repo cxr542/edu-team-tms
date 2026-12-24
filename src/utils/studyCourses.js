@@ -1,5 +1,5 @@
 /** 과정의 계산 규칙. 화면과 서버가 함께 쓴다. */
-import { coverage } from './studyCompletion.js';
+import { coverage, percentOf } from './studyCompletion.js';
 
 /** 수강생별로 볼 수 있는 강의. 수강 중(approved)인 과정의 강의 합집합이다. */
 export function accessMap(courses, enrollments) {
@@ -21,10 +21,10 @@ export function courseProgress(course, progress, userCode, lectures, today) {
     .filter(Boolean)
     .map((l) => {
       const p = progress[`${l.id}:${userCode}`];
-      return { done: Boolean(p?.done), ratio: coverage(p, l.pages) };
+      return { done: Boolean(p?.done), ratio: coverage(p, l.pages, l.hasQuiz) };
     });
   // 과정 완료는 모든 강의가 완료일 때다. 강의 완료는 studyCompletion.js 의 규칙으로 서버가 정한다.
   const complete = rows.length > 0 && rows.every((r) => r.done);
-  const percent = rows.length ? Math.round((rows.reduce((sum, r) => sum + r.ratio, 0) / rows.length) * 100) : 0;
+  const percent = percentOf(rows.map((r) => r.ratio));
   return { percent, complete, overdue: Boolean(course.dueDate) && today > course.dueDate && !complete };
 }
