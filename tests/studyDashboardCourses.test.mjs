@@ -30,10 +30,23 @@ describe('dashboards show course completion', () => {
   it('gives the learner a course table and a finished course count, keeping finished lectures', () => {
     const html = view(MyDashboard, { raw, code: 'A' });
     expect(html).toContain('완료한 강의');
-    expect(html).toContain('<dt class="study-hint">완료한 과정</dt><dd>1 / 2</dd>');
-    expect(html).toContain('<td>마친 과정</td><td>100%</td><td>완료</td><td>없음</td>');
-    expect(html).toContain('<td>밀린 과정</td><td>25%</td><td>기한 지남</td><td>1월 31일</td>');
+    expect(html).toContain('<span class="study-hint">완료한 과정</span><span class="study-stat__value">1 / 2</span></button>');
+    expect(html).toContain('>마친 과정</button></td><td>100%</td><td>완료</td><td>없음</td>');
+    expect(html).toContain('>밀린 과정</button></td><td>25%</td><td>기한 지남</td><td>1월 31일</td>');
     expect(html).not.toContain('대기 과정');
+  });
+
+  it('makes every learner card a way into its detail', () => {
+    const posts = [{ id: 'q', lectureId: 'x', userCode: 'A', parentId: null, body: '질문입니다', createdAt: 5 }];
+    const html = renderToStaticMarkup(React.createElement(MyDashboard, { data: summarize({ ...raw, learners: ['A'], posts }), raw: { ...raw, learners: ['A'], posts }, code: 'A', onOpen() {}, onOpenCourse() {} }));
+    expect(html.match(/<button type="button" class="study-card study-stat"/g)).toHaveLength(5);
+    for (const id of ['my-courses', 'my-lectures', 'my-waiting']) expect(html).toContain(`id="${id}" tabindex="-1"`);
+    expect(html).toContain('질문입니다');
+  });
+
+  it('knows which lecture was studied last', () => {
+    expect(summarize({ ...raw, learners: ['A'] }).last).toBe('y');
+    expect(summarize({ ...raw, learners: ['B'] }).last).toBe(null);
   });
 
   it('shows the admin which learner finished how many courses', () => {

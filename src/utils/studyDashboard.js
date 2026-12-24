@@ -53,6 +53,10 @@ export function summarize({ learners, lectures, progress, posts, access }) {
   const resume = open.find((l) => of(l.id, learners[0])?.seen?.length) || open[0];
   const next = resume ? { id: resume.id, title: resume.title } : null;
 
+  const last = lectures
+    .map((l) => ({ id: l.id, at: of(l.id, learners[0])?.updatedAt || 0 }))
+    .reduce((best, row) => (row.at > best.at ? row : best), { id: null, at: 0 }).id;
+
   const byLearner = learners.map((code) => {
     const mine = visibleTo(code);
     const rows = mine.map((l) => of(l.id, code));
@@ -90,5 +94,6 @@ export function summarize({ learners, lectures, progress, posts, access }) {
     unanswered,
     replies,
     next,
+    last,
   };
 }

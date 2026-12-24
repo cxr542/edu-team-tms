@@ -45,6 +45,12 @@ ul.study-card { list-style: none; margin: 0; }
 .study-open { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; padding: 0.9rem 0; border-bottom: 1px solid var(--border-color); }
 .study-open:last-child { border-bottom: 0; }
 .study-hint { font-weight: 400; font-size: 0.85rem; color: var(--text-secondary); }
+.study-stat { text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.study-stat:hover:not(:disabled) { border-color: var(--primary); }
+.study-stat:disabled { cursor: default; }
+.study-stat__value { display: block; margin-top: 0.25rem; font-size: 1.6rem; font-weight: 700; }
+.study-back { margin-bottom: 0.6rem; }
+.study-room h2[tabindex], .study-room h3[tabindex] { scroll-margin-top: 4rem; }
 .study-title { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem; }
 .study-status { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.85rem; border: 1px solid var(--border-color); border-radius: 999px; font-size: 1rem; font-weight: 700; color: var(--text-secondary); }
 .study-status--done { color: var(--color-success); background: var(--color-success-bg); border-color: var(--color-success); }
@@ -53,8 +59,8 @@ ul.study-card { list-style: none; margin: 0; }
 .study-dialog[open] { display: flex; }
 .study-cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 1.25rem; align-items: start; }
 @media (max-width: 900px) { .study-cols { grid-template-columns: 1fr; } }
-.study-tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--border-color); margin-bottom: 0.9rem; }
-.study-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 0.5rem 0.75rem; font: inherit; font-weight: 600; color: var(--text-secondary); cursor: pointer; }
+.study-tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--border-color); margin-bottom: 0.9rem; position: sticky; top: 0; z-index: 5; background: var(--bg-primary); }
+.study-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 0.6rem 1rem; font: inherit; font-size: 1.1rem; font-weight: 700; color: var(--text-secondary); cursor: pointer; }
 .study-tabs button[aria-pressed="true"] { color: var(--primary); border-bottom-color: var(--primary); }
 .study-slide { display: block; width: 100%; height: auto; aspect-ratio: auto; background: #fff; border: 1px solid var(--border-color); margin-bottom: 0.75rem; }
 .study-viewer { width: 100vw; height: 100vh; height: 100dvh; max-width: 100vw; max-height: 100dvh; margin: 0; border: 0; padding: 0.75rem; display: none; flex-direction: column; gap: 0.75rem; background: var(--bg-secondary); }
