@@ -7,6 +7,11 @@
 
 ## 2026-12-24
 
+### [신규] feat(study-room): 현황 카드에서 상세로 이동, 현황으로 돌아가기
+
+- feat(study-room): 현황 카드에서 상세로 이동, 현황으로 돌아가기
+- PR #371: https://github.com/cxr542/edu-team-tms/pull/371
+
 ### [업데이트] style(study-room): 완료 상태를 제목 옆 배지로 표시
 
 - style(study-room): 완료 상태를 제목 옆 배지로 표시
