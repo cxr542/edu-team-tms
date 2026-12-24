@@ -7,7 +7,7 @@ export default function LectureList({ lectures, progress, learners, access, onOp
   // 그 수강생이 볼 수 없는 강의는 「-」로 둔다.
   const cell = (lecture, code) => (access && !access[code]?.includes(lecture.id)
     ? '-'
-    : statusOf(progress[`${lecture.id}:${code}`], lecture.pages));
+    : statusOf(progress[`${lecture.id}:${code}`], lecture.pages, lecture.hasQuiz));
 
   return (
     <>

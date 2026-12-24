@@ -58,7 +58,7 @@ export default function MyCourses({ courses, openCourses, lectures, progress, us
               {rows.map((l) => (
                 <li key={l.id}>
                   <button type="button" className="study-link" onClick={() => onOpen(l.id)}>{l.title}</button>
-                  <span className="study-hint">{l.pages}쪽{l.videoId ? ' · 영상' : ''} · {statusOf(progress[`${l.id}:${userCode}`], l.pages)}</span>
+                  <span className="study-hint">{l.pages}쪽{l.videoId ? ' · 영상' : ''} · {statusOf(progress[`${l.id}:${userCode}`], l.pages, l.hasQuiz)}</span>
                 </li>
               ))}
             </ol>

@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { studyStore } from '../../hooks/useStudyRoom.js';
-import { COMPLETE_RATIO, neededPages, READ_SECONDS, watchedRatio } from '../../utils/studyCompletion.js';
+import { COMPLETE_RATIO, meetsRule, neededPages, READ_SECONDS, watchedRatio } from '../../utils/studyCompletion.js';
 import { STUDY_LANGS } from '../../utils/studyLangs.js';
 import { createDwellTimer, createSaver, createWatchTracker, showsVideo } from '../../utils/studyTracking.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
 import PostList from './PostList.jsx';
+import QuizEditor from './QuizEditor.jsx';
+import QuizPanel from './QuizPanel.jsx';
 import SlideViewer from './SlideViewer.jsx';
 
 /** 저장된 파일을 읽어 { blob, url } 로 돌려준다. url 은 화면을 벗어나면 해제한다. */
@@ -168,7 +170,11 @@ export default function LectureDetail({ role, lecture, progress, names, onBack, 
 
   const { mine, notice, saveError, apply, tickPage, videoEvents, sendWatched } = useStudyTracking({ role, lecture, progress, onChanged });
   const showVideo = showsVideo(tab, set.videoId);
-  const reading = !role.isAdmin && !showVideo && Boolean(slides);
+  const showQuiz = tab === 'quiz' && (role.isAdmin || Boolean(lecture.hasQuiz));
+  // 퀴즈를 푸는 동안은 슬라이드를 본 것으로 치지 않는다.
+  const reading = !role.isAdmin && !showVideo && !showQuiz && Boolean(slides);
+  const unlocked = Boolean(mine?.done) || meetsRule(mine || {}, lecture.pages);
+  const quizLeft = !role.isAdmin && Boolean(lecture.hasQuiz) && unlocked && !mine?.done;
 
   useEffect(() => {
     // 본 쪽 위치는 「이어서 학습」에만 쓰여, 실패해도 다시 보내지 않는다.
@@ -229,10 +235,17 @@ export default function LectureDetail({ role, lecture, progress, names, onBack, 
             </div>
           )}
           <div className="study-tabs" role="group" aria-label="자료 종류">
-            <button type="button" aria-pressed={!showVideo} onClick={() => { if (videoId) sendWatched(videoId); setTab('slides'); }}>슬라이드</button>
+            <button type="button" aria-pressed={!showVideo && !showQuiz} onClick={() => { if (videoId) sendWatched(videoId); setTab('slides'); }}>슬라이드</button>
             {set.videoId && <button type="button" aria-pressed={showVideo} onClick={() => setTab('video')}>영상</button>}
+            {(role.isAdmin || lecture.hasQuiz) && (
+              <button type="button" aria-pressed={showQuiz} onClick={() => { if (videoId) sendWatched(videoId); setTab('quiz'); }}>퀴즈</button>
+            )}
           </div>
-          {showVideo ? (
+          {quizLeft && !showQuiz && <p><strong>퀴즈를 통과하면 완료됩니다.</strong></p>}
+          {showQuiz ? (
+            role.isAdmin ? <QuizEditor role={role} lecture={lecture} onChanged={onChanged} />
+              : <QuizPanel role={role} lecture={lecture} unlocked={unlocked} passed={Boolean(mine?.quiz?.passed)} onProgress={apply} onChanged={onChanged} />
+          ) : showVideo ? (
             <>
               {video && <video className="study-video" src={video.url} controls {...(role.isAdmin ? {} : videoEvents(videoId, lang))} />}
               {!role.isAdmin && !mine?.done && (

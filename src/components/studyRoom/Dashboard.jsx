@@ -123,7 +123,7 @@ export function MyDashboard({ data, raw, code, onOpen, onOpenCourse, defaultPick
               l.id,
               <button type="button" className="study-link" onClick={() => onOpen(l.id)}>{l.title}</button>,
               `${l.pages}쪽${l.videoId ? ' · 영상' : ''}`,
-              statusOf(raw.progress[`${l.id}:${code}`], l.pages),
+              statusOf(raw.progress[`${l.id}:${code}`], l.pages, l.hasQuiz),
             ])} />
         )}
         </>
