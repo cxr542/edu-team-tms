@@ -352,6 +352,24 @@ describe('study quizzes', () => {
     expect(await q.store.getQuiz(member, q.id)).toBeNull();
   });
 
+  it('퀴즈 삭제가 중간에 실패해도 다시 지우면 완료 처리된다', async () => {
+    const q = await withQuiz();
+    await q.read();
+    const real = q.backend.batch.bind(q.backend);
+    let fail = true;
+    // Supabase 처럼 순서대로 실행하다가 진도 쓰기에서 한 번 실패한다.
+    q.backend.batch = async (ops) => {
+      for (const op of ops) {
+        if (fail && op.store === 'progress') { fail = false; throw new Error('network'); }
+        await real([op]);
+      }
+    };
+    await expect(q.store.deleteQuiz(admin, q.id)).rejects.toThrow('저장하지 못했습니다.');
+    await q.store.deleteQuiz(admin, q.id);
+    expect((await q.progress()).done).toBe(true);
+    expect(await q.store.getQuiz(admin, q.id)).toBeNull();
+  });
+
   it('한국어 슬라이드를 바꾸면 통과를 지우고 문제 확인을 요청한다', async () => {
     const q = await withQuiz();
     await q.read();

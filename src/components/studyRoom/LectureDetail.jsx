@@ -3,7 +3,7 @@ import { CheckCircle2 } from 'lucide-react';
 import { studyStore } from '../../hooks/useStudyRoom.js';
 import { COMPLETE_RATIO, meetsRule, neededPages, READ_SECONDS, watchedRatio } from '../../utils/studyCompletion.js';
 import { STUDY_LANGS } from '../../utils/studyLangs.js';
-import { createDwellTimer, createSaver, createWatchTracker, showsVideo } from '../../utils/studyTracking.js';
+import { createDwellTimer, createSaver, createWatchTracker, missesQuiz, showsVideo } from '../../utils/studyTracking.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
 import PostList from './PostList.jsx';
 import QuizEditor from './QuizEditor.jsx';
@@ -57,6 +57,8 @@ function useStudyTracking({ role, lecture, progress, onChanged }) {
   const videos = useRef(new Map()); // videoId → { lang, slidesId, duration, tracker, sentAt }
   const changed = useRef(onChanged);
   changed.current = onChanged;
+  const lectureRef = useRef(lecture);
+  lectureRef.current = lecture;
 
   useEffect(() => {
     setMine(progress);
@@ -75,6 +77,8 @@ function useStudyTracking({ role, lecture, progress, onChanged }) {
     wasDone.current = Boolean(row.done);
     if (first) {
       setNotice('강의를 완료했습니다.');
+      await changed.current();
+    } else if (missesQuiz(row, lectureRef.current)) {
       await changed.current();
     }
   }, []);
@@ -174,7 +178,7 @@ export default function LectureDetail({ role, lecture, progress, names, onBack, 
   // 퀴즈를 푸는 동안은 슬라이드를 본 것으로 치지 않는다.
   const reading = !role.isAdmin && !showVideo && !showQuiz && Boolean(slides);
   const unlocked = Boolean(mine?.done) || meetsRule(mine || {}, lecture.pages);
-  const quizLeft = !role.isAdmin && Boolean(lecture.hasQuiz) && unlocked && !mine?.done;
+  const quizLeft = !role.isAdmin && Boolean(lecture.hasQuiz) && !mine?.done;
 
   useEffect(() => {
     // 본 쪽 위치는 「이어서 학습」에만 쓰여, 실패해도 다시 보내지 않는다.
@@ -241,7 +245,6 @@ export default function LectureDetail({ role, lecture, progress, names, onBack, 
               <button type="button" aria-pressed={showQuiz} onClick={() => { if (videoId) sendWatched(videoId); setTab('quiz'); }}>퀴즈</button>
             )}
           </div>
-          {quizLeft && !showQuiz && <p><strong>퀴즈를 통과하면 완료됩니다.</strong></p>}
           {showQuiz ? (
             role.isAdmin ? <QuizEditor role={role} lecture={lecture} onChanged={onChanged} />
               : <QuizPanel role={role} lecture={lecture} unlocked={unlocked} passed={Boolean(mine?.quiz?.passed)} onProgress={apply} onChanged={onChanged} />
@@ -266,6 +269,9 @@ export default function LectureDetail({ role, lecture, progress, names, onBack, 
                 </p>
               )}
             </>
+          )}
+          {quizLeft && !showQuiz && (
+            <p><strong>{unlocked ? '퀴즈를 통과하면 완료됩니다.' : `${COMPLETE_RATIO * 100}%를 채운 뒤 퀴즈도 통과해야 완료됩니다.`}</strong></p>
           )}
           {pptx && (
             <p>

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import LectureDetail from '../src/components/studyRoom/LectureDetail.jsx';
 import LectureList from '../src/components/studyRoom/LectureList.jsx';
 import { QuizView } from '../src/components/studyRoom/QuizPanel.jsx';
+import { missesQuiz } from '../src/utils/studyTracking.js';
 
 const quiz = {
   version: 'v',
@@ -41,6 +42,12 @@ describe('quiz view', () => {
     expect(html).not.toContain('통과했습니다');
   });
 
+  it('keeps a status region ready and reports the score next to the button', () => {
+    expect(view({})).toContain('role="status"');
+    const html = view({ answers: [0, 1], result: { score: 1, total: 2, needed: 2, passed: false, wrong: [1] } });
+    expect(html.indexOf('2문제 중 1개 정답')).toBeGreaterThan(html.lastIndexOf('</fieldset>'));
+  });
+
   it('says when the quiz has been passed', () => {
     expect(view({ passed: true })).toContain('통과했습니다');
   });
@@ -61,6 +68,20 @@ describe('lecture screen with a quiz', () => {
   it('tells a learner who has seen enough that the quiz is left', () => {
     expect(detail({ hasQuiz: true }, { read: [1, 2, 3], seen: [1] })).toContain('퀴즈를 통과하면 완료됩니다.');
     expect(detail({ hasQuiz: true }, { read: [1], seen: [1] })).not.toContain('퀴즈를 통과하면 완료됩니다.');
+  });
+
+  it('mentions the quiz below the material before 80% too', () => {
+    const early = detail({ hasQuiz: true }, { read: [1], seen: [1] });
+    expect(early.indexOf('퀴즈도 통과해야 완료됩니다.')).toBeGreaterThan(early.indexOf('완료하려면 3쪽'));
+    expect(detail({}, { read: [1], seen: [1] })).not.toContain('퀴즈');
+  });
+
+  it('notices a quiz added while the lecture was open', () => {
+    const seen = { read: [1, 2, 3], done: false };
+    expect(missesQuiz(seen, lecture)).toBe(true);
+    expect(missesQuiz(seen, { ...lecture, hasQuiz: true })).toBe(false);
+    expect(missesQuiz({ ...seen, done: true }, lecture)).toBe(false);
+    expect(missesQuiz({ read: [1], done: false }, lecture)).toBe(false);
   });
 
   it('shows 퀴즈 남음 in the lecture list', () => {

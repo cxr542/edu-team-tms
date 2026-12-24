@@ -10,11 +10,7 @@ export function QuizView({ unlocked, passed, quiz, answers, result, busy = false
   return (
     <form className="study-form" onSubmit={(e) => { e.preventDefault(); onSubmit(); }}>
       {passed && <p className="study-status study-status--done">통과했습니다</p>}
-      {result ? (
-        <p role="status"><strong>{`${total}문제 중 ${result.score}개 정답. 통과하려면 ${result.needed}개`}</strong></p>
-      ) : (
-        <p className="study-hint">{`${total}문제 중 ${neededCorrect(total)}개 이상 맞히면 통과합니다.`}</p>
-      )}
+      <p className="study-hint">{`${total}문제 중 ${neededCorrect(total)}개 이상 맞히면 통과합니다.`}</p>
       {quiz.questions.map((q, i) => (
         <fieldset className="study-fieldset" key={`${quiz.version}:${i}`}>
           <legend>{`${i + 1}. ${q.text}`}</legend>
@@ -27,6 +23,8 @@ export function QuizView({ unlocked, passed, quiz, answers, result, busy = false
           ))}
         </fieldset>
       ))}
+      {/* 결과는 버튼 옆에 둔다. 읽어 주는 영역은 내용이 생기기 전부터 있어야 한다. */}
+      <p role="status"><strong>{result ? `${total}문제 중 ${result.score}개 정답. 통과하려면 ${result.needed}개` : ''}</strong></p>
       <div className="study-actions">
         {result ? (
           <button type="button" className="study-btn study-btn--ghost" onClick={onRetry}>다시 풀기</button>

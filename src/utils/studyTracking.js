@@ -1,5 +1,5 @@
 /** 강의 화면이 학습 시간을 재는 도구. 판정은 서버가 한다(studyCompletion.js). */
-import { mergeRanges, READ_SECONDS } from './studyCompletion.js';
+import { meetsRule, mergeRanges, READ_SECONDS } from './studyCompletion.js';
 
 /** 화면이 보이는 1초마다 tick. 그 쪽이 처음으로 기준을 채운 순간만 true. */
 export function createDwellTimer(seconds = READ_SECONDS) {
@@ -56,3 +56,6 @@ export function createSaver() {
 
 /** 영상 탭을 골랐어도 그 언어에 영상이 없으면 슬라이드가 보인다. */
 export const showsVideo = (tab, videoId) => tab === 'video' && Boolean(videoId);
+
+/** 다 봤는데 서버가 완료로 하지 않았으면, 화면이 모르는 퀴즈가 그사이 생긴 것이다. */
+export const missesQuiz = (row, lecture) => !row.done && !lecture.hasQuiz && meetsRule(row, lecture.pages);

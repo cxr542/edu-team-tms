@@ -230,7 +230,8 @@ export function createStudyStore(backend, { now = () => Date.now(), newId = () =
     if (!lecture || !(await backend.get('quizzes', lectureId))) return;
     // 퀴즈만 남았던 사람은 완료된다.
     const finished = (await of('progress', lectureId)).filter((p) => !p.done && meetsRule(p, lecture.pages));
-    await commit([del('quizzes', lectureId), ...finished.map((p) => put('progress', { ...p, done: true }))]);
+    // 완료를 먼저 쓴다. 중간에 실패하면 퀴즈가 남아 다시 지울 수 있다.
+    await commit([...finished.map((p) => put('progress', { ...p, done: true })), del('quizzes', lectureId)]);
   }
 
   /** 관리자는 정답까지, 수강생은 다 본 뒤에 정답 없이 받는다. 퀴즈가 없으면 null. */
