@@ -3,6 +3,7 @@ import { MapPin, Plus, Search } from 'lucide-react';
 import {
   LUNCH_ALLOWANCE_WON,
   LUNCH_PRICE_OVER,
+  LUNCH_PRICE_UNKNOWN,
   LUNCH_PRICE_WITHIN,
   LUNCH_TAGS,
 } from '../constants/lunchPick';
@@ -169,6 +170,8 @@ export default function LunchAddSpotForm({
   }, [form.name, runMapLookup]);
 
   const [saving, setSaving] = useState(false);
+  // 메뉴·가격 없이 저장하려 하면 한 번 알리고, 다시 누르면 저장한다.
+  const [warnedNoMenu, setWarnedNoMenu] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -178,6 +181,11 @@ export default function LunchAddSpotForm({
       repName && Number.isFinite(repPrice) && repPrice > 0
         ? [{ name: repName, priceWon: repPrice }]
         : [];
+    if (!menus.length && !warnedNoMenu) {
+      setWarnedNoMenu(true);
+      setMessage('대표 메뉴와 가격이 없으면 가격을 확인할 수 없어요. 그래도 저장하려면 한 번 더 누르세요.');
+      return;
+    }
     const menuHintsFromForm = String(form.menuHints || '')
       .split(/[,，]/)
       .map((s) => s.trim())
@@ -214,6 +222,7 @@ export default function LunchAddSpotForm({
       setMessage(`「${spot.name}」을(를) 등록했습니다.`);
       skipNextLookup.current = true;
       setForm({ ...EMPTY, tags: [] });
+      setWarnedNoMenu(false);
       setMapLookupStatus('idle');
       setMapSuggestions([]);
       setMapLookupHint('');
@@ -296,6 +305,7 @@ export default function LunchAddSpotForm({
           >
             <option value={LUNCH_PRICE_WITHIN}>13,000원 이내</option>
             <option value={LUNCH_PRICE_OVER}>13,000원 초과</option>
+            <option value={LUNCH_PRICE_UNKNOWN}>가격 미확인</option>
           </select>
         </label>
         <label>
@@ -413,7 +423,11 @@ export default function LunchAddSpotForm({
           </button>
         )}
       </div>
-      {message && <p className="lunch-add-form__msg">{message}</p>}
+      {message && (
+        <p className="lunch-add-form__msg" role="status">
+          {message}
+        </p>
+      )}
       {!mapLookupHint && (
         <p className="lunch-add-form__hint">
           {kakaoAvailable

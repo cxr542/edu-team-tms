@@ -1880,3 +1880,47 @@
   font-weight: 600;
   color: var(--lunch-muted);
 }
+
+/* 식대 구역(이내 · 초과 · 가격 미확인) */
+.lunch-section .lunch-mini-grid {
+  margin-top: 0.6rem;
+}
+
+.lunch-section .lunch-c__heading + .lunch-mini-grid {
+  margin-top: 0;
+}
+
+.lunch-section > summary {
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.lunch-section > summary:focus-visible,
+.lunch-hero .lunch-btn:focus-visible {
+  outline: 2px solid var(--primary-focus);
+  outline-offset: 2px;
+}
+
+.lunch-section__empty {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--lunch-muted);
+}
+
+.lunch-mini__price {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.lunch-why {
+  margin: 0.35rem 0 0;
+  font-size: 0.78rem;
+  color: var(--lunch-ink);
+}
+
+.lunch-why--visit {
+  margin-top: 0.15rem;
+  color: var(--lunch-muted);
+}
