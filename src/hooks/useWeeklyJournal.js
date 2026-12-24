@@ -10,6 +10,7 @@ import {
   resolveConflict,
   stripSeedEntries,
 } from '../utils/journalMergeState';
+import { createMemberSaveRunner } from '../utils/journalSaveQueue';
 import { JOURNAL_SEED_MAY_2026 } from '../data/journalSeedMay2026';
 import {
   resolveWeekColumnText,
@@ -142,11 +143,18 @@ function withDroppedBase(prev, next) {
   );
 }
 
+let seedSliceCache = null;
+function seedSliceFor(memberCode) {
+  if (memberCode !== JOURNAL_LINKED_MEMBER_CODE) return null;
+  seedSliceCache ||= seedStore().memberJournals[memberCode];
+  return seedSliceCache;
+}
+
 /** 저장 요청에 실을 payload와 기준. */
 export function prepareSupabaseSave(storeSnapshot, memberCode, payload) {
   const base = storeSnapshot?.meta?.syncBase?.[memberCode] || null;
-  if (base || memberCode !== JOURNAL_LINKED_MEMBER_CODE) return { payload, base };
-  return { payload: stripSeedEntries(payload, seedStore().memberJournals[memberCode]), base };
+  const seed = seedSliceFor(memberCode);
+  return { payload: seed ? stripSeedEntries(payload, seed, base) : payload, base };
 }
 
 function uniqueMembers(memberCodes) {
@@ -294,7 +302,8 @@ export function useWeeklyJournal({
             prev,
             memberCode,
             remoteSnapshot.memberJournals[memberCode],
-            remoteSnapshot.meta.memberUpdatedAt?.[memberCode] || null
+            remoteSnapshot.meta.memberUpdatedAt?.[memberCode] || null,
+            seedSliceFor(memberCode)
           )
         );
         changed = JSON.stringify(prev.memberJournals) !== JSON.stringify(merged.memberJournals);
@@ -312,10 +321,22 @@ export function useWeeklyJournal({
     [cacheStore]
   );
 
-  const applySupabaseSaveResult = useCallback(
-    (memberCode, sentPayload, result) => {
-      if (!result?.ok) return;
-      setStore((prev) => cacheStore(applySaveResult(prev, memberCode, sentPayload, result)));
+  const saveRunnerRef = useRef(null);
+  /** 모든 Supabase 저장 경로(자동·수동·팀 공유)가 이 큐를 거친다. */
+  const saveMemberSnapshotToSupabase = useCallback(
+    (memberCode) => {
+      saveRunnerRef.current ||= createMemberSaveRunner({
+        getStore: () => storeRef.current,
+        send: (code, snapshot) => mirrorFnRef.current(code, snapshot),
+        applyResult: (code, sentPayload, result) => {
+          const apply = (prev) =>
+            applySaveResult(prev, code, sentPayload, result, seedSliceFor(code));
+          // 다음 저장이 렌더를 기다리지 않고 새 기준을 읽도록 ref를 먼저 갱신한다.
+          storeRef.current = apply(storeRef.current);
+          setStore((prev) => cacheStore(apply(prev)));
+        },
+      });
+      return saveRunnerRef.current(memberCode);
     },
     [cacheStore]
   );
@@ -729,12 +750,10 @@ export function useWeeklyJournal({
       setSupabaseMirrorSaveStatus('saving');
       let hadConflict = false;
       let hadError = false;
-      const currentStore = storeRef.current;
 
       for (const memberCode of members) {
         try {
-          const result = await mirrorFnRef.current(memberCode, currentStore);
-          if (result?.ok) applySupabaseSaveResult(memberCode, result.sentPayload, result);
+          const result = await saveMemberSnapshotToSupabase(memberCode);
           if (result?.conflicts?.length) hadConflict = true;
           if (!result?.ok) {
             if (result?.status === 'conflict') {
@@ -760,7 +779,7 @@ export function useWeeklyJournal({
     }, JOURNAL_SUPABASE_AUTO_MIRROR_DEBOUNCE_MS);
 
     return () => window.clearTimeout(timer);
-  }, [applySupabaseSaveResult, autoMirrorSupabase, pendingSupabaseMembers, readOnly]);
+  }, [autoMirrorSupabase, pendingSupabaseMembers, readOnly, saveMemberSnapshotToSupabase]);
 
   const linkedDays = useMemo(
     () => getMemberDays(JOURNAL_LINKED_MEMBER_CODE),
@@ -795,7 +814,7 @@ export function useWeeklyJournal({
     pullFromCloud,
     saveMemberToCloud,
     applyMemberFromSupabaseSnapshot,
-    applySupabaseSaveResult,
+    saveMemberSnapshotToSupabase,
     resolveSyncConflict,
     importFromFile,
     importViewOnlyFromFile,

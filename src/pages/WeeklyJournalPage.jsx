@@ -19,7 +19,6 @@ import {
 } from 'lucide-react';
 import { resolveMemberCategories, resolveMemberWeekColumnTemplate } from '../utils/journalMemberPrefs';
 import { useJournal, useTeamKpiMetrics } from '../context/JournalProvider';
-import { prepareSupabaseSave } from '../hooks/useWeeklyJournal';
 import { kpi2TileTooltip, summarizeKpi2ForDisplay } from '../utils/kpi2Display';
 import { useJournalPeriod } from '../hooks/useJournalPeriod';
 import {
@@ -94,9 +93,7 @@ import {
 } from '../utils/improveProjectLink';
 import { SHOW_BC_JOURNAL_TEAM_SHARE_UI } from '../constants/improveProjectSharingConfig';
 import { IMPROVE_PROJECT_BLOB_SHARE_ENABLED } from '../constants/improveProjectsShare';
-import { buildMemberJournalSavePayload } from '../utils/journalSnapshot';
 import { fetchJournalSnapshot } from '../utils/journalSnapshot';
-import { saveJournalSnapshotToSupabase } from '../utils/supabaseJournalSnapshot';
 import {
   fetchTeamJournalSnapshotFromSupabase,
   getJournalSnapshotFromSupabase,
@@ -647,19 +644,7 @@ export default function WeeklyJournalPage({ readOnly = false }) {
     }
     const saveCode = memberCode;
     setSupabaseJournalSaveStatus('saving');
-    const payload = buildMemberJournalSavePayload(
-      journal.memberJournals?.[saveCode],
-      journal.kpiOperational,
-      saveCode
-    );
-    const prepared = prepareSupabaseSave(journal.getStore(), saveCode, payload);
-    const result = await saveJournalSnapshotToSupabase({
-      memberCode: saveCode,
-      payload: prepared.payload,
-      base: prepared.base,
-      updatedAt: journal.meta?.memberUpdatedAt?.[saveCode] || null,
-    });
-    journal.applySupabaseSaveResult(saveCode, prepared.payload, result);
+    const result = await journal.saveMemberSnapshotToSupabase(saveCode);
 
     if (result.ok) {
       setSupabaseJournalSaveStatus('ok');

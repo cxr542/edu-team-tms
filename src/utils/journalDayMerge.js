@@ -1,5 +1,6 @@
 /** 업무일지 항목별 3자 병합. 서버(api/)와 브라우저가 함께 쓰는 순수 모듈. */
 import { isDayEmpty } from './journalCloudSnapshot.js';
+import { apply2026PublicHolidaysToDays, is2026PublicHoliday } from './journalHoliday2026.js';
 import { recalcDayMmFromHours } from './journalMm.js';
 
 export const ENTRY_SECTIONS = ['days', 'weekSummaries', 'nextWeekPlans', 'kpiWeekMemos', 'prefs'];
@@ -36,13 +37,16 @@ function hashText(text) {
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
 }
 
-export function entryHash(section, value) {
+export function entryHash(section, value, key) {
   if (value === null || value === undefined) return null;
   if (section === 'days') {
-    if (isDayEmpty(value)) return null;
-    const day = JSON.parse(JSON.stringify(value));
-    // 브라우저는 불러올 때 MM을 다시 계산하므로, 비교 전에 같은 계산을 적용한다.
-    if (day.mm && Array.isArray(day.tasks)) recalcDayMmFromHours(day);
+    let day = JSON.parse(JSON.stringify(value));
+    // 브라우저는 불러올 때 공휴일 보정과 MM 재계산을 하므로, 비교 전에 같은 계산을 적용한다.
+    if (day.mm && Array.isArray(day.tasks)) {
+      if (is2026PublicHoliday(key)) day = apply2026PublicHolidaysToDays({ [key]: day })[key];
+      else recalcDayMmFromHours(day);
+    }
+    if (isDayEmpty(day)) return null;
     return hashText(stableStringify(day));
   }
   if (typeof value === 'string' && !value.trim()) return null;
@@ -54,7 +58,7 @@ export function buildBaseHashes(slice) {
   ENTRY_SECTIONS.forEach((section) => {
     base[section] = {};
     Object.entries(sectionEntries(slice, section)).forEach(([key, value]) => {
-      const hash = entryHash(section, value);
+      const hash = entryHash(section, value, key);
       if (hash) base[section][key] = hash;
     });
   });
@@ -81,8 +85,8 @@ export function mergeJournalSlices({ base = null, mine, server }) {
     keys.forEach((key) => {
       const mineValue = mineEntries[key];
       const serverValue = serverEntries[key];
-      const m = entryHash(section, mineValue);
-      const s = entryHash(section, serverValue);
+      const m = entryHash(section, mineValue, key);
+      const s = entryHash(section, serverValue, key);
       const b = baseEntries[key];
       // null prefs는 "바꾸지 않음"
       const unchangedByMe = (section === 'prefs' && m === null) || (b === undefined ? m === null : m === b);
@@ -98,7 +102,9 @@ export function mergeJournalSlices({ base = null, mine, server }) {
           hash = b ?? null;
         }
       }
-      if (value !== undefined && entryHash(section, value) !== null) merged[key] = value;
+      // 양쪽 모두 "빈 값"으로 보이는 서버 항목(MM만 있는 날 등)은 지우지 않는다.
+      const keepRaw = m === null && s === null && value !== undefined;
+      if (value !== undefined && (keepRaw || entryHash(section, value, key) !== null)) merged[key] = value;
       if (hash) nextBase[section][key] = hash;
     });
 

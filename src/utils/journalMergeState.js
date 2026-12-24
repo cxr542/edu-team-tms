@@ -24,8 +24,21 @@ function setBase(base, section, key, hash) {
   else delete base[section][key];
 }
 
-function entryKeys(section, ...slices) {
-  return new Set(slices.flatMap((slice) => Object.keys(sectionEntries(slice, section))));
+/** 기준에만 남은 키도 포함해야, 양쪽에서 사라진 항목의 기준이 지워진다. */
+function entryKeys(section, base, ...slices) {
+  return new Set([
+    ...Object.keys(base?.[section] || {}),
+    ...slices.flatMap((slice) => Object.keys(sectionEntries(slice, section))),
+  ]);
+}
+
+function hashOf(slice, section, key) {
+  return entryHash(section, sectionEntries(slice, section)[key], key);
+}
+
+/** 서버를 본 적 없고 손대지 않은 예시 항목: 로컬의 편집으로 치지 않는다. */
+function isUntouchedSeed(base, seedSlice, section, key, hash) {
+  return Boolean(seedSlice) && !base?.[section]?.[key] && hash !== null && hash === hashOf(seedSlice, section, key);
 }
 
 function withMember(store, memberCode, { slice, base, conflicts, updatedAt }) {
@@ -44,7 +57,7 @@ function withMember(store, memberCode, { slice, base, conflicts, updatedAt }) {
   };
 }
 
-export function applySaveResult(store, memberCode, sentSlice, result) {
+export function applySaveResult(store, memberCode, sentSlice, result, seedSlice = null) {
   const server = result?.data?.payload;
   if (!server) return store;
   const conflicts = result.conflicts || [];
@@ -53,13 +66,14 @@ export function applySaveResult(store, memberCode, sentSlice, result) {
   let matchesServer = true;
 
   ENTRY_SECTIONS.forEach((section) => {
-    entryKeys(section, local, sentSlice, server).forEach((key) => {
+    entryKeys(section, base, local, sentSlice, server).forEach((key) => {
       const value = sectionEntries(server, section)[key];
-      const l = entryHash(section, sectionEntries(local, section)[key]);
-      const t = entryHash(section, sectionEntries(sentSlice, section)[key]);
-      const s = entryHash(section, value);
+      const l = hashOf(local, section, key);
+      const t = hashOf(sentSlice, section, key);
+      const s = entryHash(section, value, key);
       const conflicted = conflicts.some((c) => c.section === section && c.key === key);
-      if (!conflicted && l === t) {
+      const untouchedSeed = s !== null && isUntouchedSeed(base, seedSlice, section, key, l);
+      if (!conflicted && (l === t || l === s || untouchedSeed)) {
         setEntry(slice, section, key, s === null ? null : value);
         setBase(base, section, key, s);
         return;
@@ -78,23 +92,22 @@ export function applySaveResult(store, memberCode, sentSlice, result) {
 }
 
 /** 서버에서 가져오기: 보내지 않은 수정과 충돌 항목은 로컬을 유지한다. */
-export function applyServerPull(store, memberCode, serverSlice, updatedAt = null) {
+export function applyServerPull(store, memberCode, serverSlice, updatedAt = null, seedSlice = null) {
   const local = store.memberJournals?.[memberCode];
-  const merged = mergeJournalSlices({
-    base: store.meta?.syncBase?.[memberCode] || null,
-    mine: local,
-    server: serverSlice,
-  });
+  const storedBase = store.meta?.syncBase?.[memberCode] || null;
+  const mine = seedSlice ? stripSeedEntries(local, seedSlice, storedBase) : local;
+  const merged = mergeJournalSlices({ base: storedBase, mine, server: serverSlice });
   const { slice, base } = cloneStore(store, memberCode);
   let matchesServer = true;
 
   ENTRY_SECTIONS.forEach((section) => {
-    entryKeys(section, local, serverSlice).forEach((key) => {
+    // 서버에 없는 손대지 않은 예시 항목은 키에서 빠지므로 로컬에 그대로 남는다.
+    entryKeys(section, base, mine, serverSlice).forEach((key) => {
       const conflicted = merged.conflicts.some((c) => c.section === section && c.key === key);
       const value = sectionEntries(conflicted ? local : merged.slice, section)[key];
-      const s = entryHash(section, sectionEntries(serverSlice, section)[key]);
+      const s = hashOf(serverSlice, section, key);
       setEntry(slice, section, key, value);
-      if (entryHash(section, value) === s) setBase(base, section, key, s);
+      if (entryHash(section, value, key) === s) setBase(base, section, key, s);
       else matchesServer = false;
     });
   });
@@ -113,9 +126,9 @@ export function dropBaseForChanged(store, memberCode, previousSlice) {
   const { base } = cloneStore(store, memberCode);
   const current = store.memberJournals?.[memberCode];
   ENTRY_SECTIONS.forEach((section) => {
-    entryKeys(section, previousSlice, current).forEach((key) => {
-      const before = entryHash(section, sectionEntries(previousSlice, section)[key]);
-      const after = entryHash(section, sectionEntries(current, section)[key]);
+    entryKeys(section, null, previousSlice, current).forEach((key) => {
+      const before = hashOf(previousSlice, section, key);
+      const after = hashOf(current, section, key);
       if (before !== after) delete base[section][key];
     });
   });
@@ -125,7 +138,7 @@ export function dropBaseForChanged(store, memberCode, previousSlice) {
 export function resolveConflict(store, memberCode, conflict, choice) {
   const { section, key, server } = conflict;
   const { slice, base } = cloneStore(store, memberCode);
-  setBase(base, section, key, entryHash(section, server));
+  setBase(base, section, key, entryHash(section, server, key));
   if (choice === 'server') setEntry(slice, section, key, server);
   const conflicts = (store.meta?.syncConflicts?.[memberCode] || []).filter(
     (c) => !(c.section === section && c.key === key)
@@ -133,13 +146,14 @@ export function resolveConflict(store, memberCode, conflict, choice) {
   return withMember(store, memberCode, { slice, base, conflicts });
 }
 
-/** 아직 서버를 본 적 없는 브라우저의 손대지 않은 예시 데이터는 보내지 않는다. */
-export function stripSeedEntries(payload, seedSlice) {
+/** 서버를 본 적 없는(기준 없는) 손대지 않은 예시 항목은 보내지 않는다. */
+export function stripSeedEntries(payload, seedSlice, base = null) {
   const next = { ...payload };
   ['days', 'kpiWeekMemos'].forEach((section) => {
     next[section] = Object.fromEntries(
       Object.entries(payload?.[section] || {}).filter(
-        ([key, value]) => entryHash(section, value) !== entryHash(section, seedSlice?.[section]?.[key])
+        ([key, value]) =>
+          !isUntouchedSeed(base, seedSlice, section, key, entryHash(section, value, key))
       )
     );
   });

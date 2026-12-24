@@ -90,7 +90,6 @@ export function JournalProvider({
     const code = String(memberCode || '').trim() || JOURNAL_LINKED_MEMBER_CODE;
     const memberJournal = journal.memberJournals?.[code];
     const payload = buildMemberJournalSavePayload(memberJournal, kpiApi.kpiOperational, code);
-    const updatedAt = journal.meta?.memberUpdatedAt?.[code] || journal.meta?.updatedAt || null;
 
     if (isMemberJournalEmpty(payload)) {
       return {
@@ -99,18 +98,6 @@ export function JournalProvider({
         error: new Error('빈 일지로는 팀 공유 저장소를 덮어쓸 수 없습니다.'),
       };
     }
-
-    const saveToSupabaseWithBase = async (memberCode, journalPayload, at) => {
-      const prepared = prepareSupabaseSave(journal.getStore(), memberCode, journalPayload);
-      const mirror = await saveJournalSnapshotToSupabase({
-        memberCode,
-        payload: prepared.payload,
-        base: prepared.base,
-        updatedAt: at,
-      });
-      journal.applySupabaseSaveResult(memberCode, prepared.payload, mirror);
-      return mirror;
-    };
 
     // J7d: when Blob POST is demoted, Supabase is the primary team-share write.
     if (!JOURNAL_BLOB_POST_ENABLED) {
@@ -121,7 +108,7 @@ export function JournalProvider({
           error: new Error(JOURNAL_BLOB_POST_DISABLED_MESSAGE),
         };
       }
-      const supabaseMirror = await saveToSupabaseWithBase(code, payload, updatedAt);
+      const supabaseMirror = await journal.saveMemberSnapshotToSupabase(code);
       if (!supabaseMirror.ok) {
         return {
           ok: false,
@@ -139,7 +126,7 @@ export function JournalProvider({
     }
 
     // J7b: best-effort Supabase dual-write after Blob success (when Blob POST still enabled).
-    const supabaseMirror = await saveToSupabaseWithBase(code, payload, updatedAt);
+    const supabaseMirror = await journal.saveMemberSnapshotToSupabase(code);
     return { ...result, source: 'blob', supabaseMirror };
   }, [journal, kpiApi.kpiOperational]);
 
