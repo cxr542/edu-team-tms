@@ -7,6 +7,11 @@
 
 ## 2026-12-24
 
+### [신규] feat(study-room): 과정 만족도 조사
+
+- feat(study-room): 과정 만족도 조사
+- PR #377: https://github.com/cxr542/edu-team-tms/pull/377
+
 ### [신규] feat(study-room): 로그인 없는 가상 수강생과 「이 수강생으로 보기」
 
 - feat(study-room): 로그인 없는 가상 수강생과 「이 수강생으로 보기」
