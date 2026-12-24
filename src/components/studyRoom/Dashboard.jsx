@@ -31,8 +31,8 @@ function Stats({ items }) {
   if (items.some(([, , onClick]) => onClick !== undefined)) {
     return (
       <div className="study-stats">
-        {items.map(([label, value, onClick]) => (
-          <button type="button" className="study-card study-stat" key={label} disabled={!onClick} onClick={onClick || undefined}>
+        {items.map(([label, value, onClick, selected]) => (
+          <button type="button" className="study-card study-stat" key={label} disabled={!onClick} onClick={onClick || undefined} aria-pressed={selected}>
             <span className="study-hint">{label}</span>
             <span className="study-stat__value">{value}</span>
           </button>
@@ -66,24 +66,25 @@ function Posts({ items, empty, action, onOpen, children }) {
   );
 }
 
-const goTo = (id) => () => {
-  const target = document.getElementById(id);
-  target?.focus({ preventScroll: true });
-  target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-};
+/** 카드를 누르면 그 내용만 보인다. */
+const CARD_SECTIONS = { '완료한 과정': 'courses', '완료한 강의': 'lectures', '내 진도': 'courses', '답변 기다리는 글': 'waiting' };
 
 /** 수강생 본인의 현황. */
-export function MyDashboard({ data, raw, code, onOpen, onOpenCourse }) {
+export function MyDashboard({ data, raw, code, onOpen, onOpenCourse, defaultPick = null }) {
+  const [picked, setPicked] = useState(defaultPick);
   const { totals, learners: [me], unanswered, replies, next, last } = data;
   const mine = learnerCourses(raw, code, koreaDay(Date.now()));
+  // 같은 카드를 다시 누르면 모두 보기로 돌아간다.
+  const card = (label, value) => [label, value, () => setPicked((p) => (p === label ? null : label)), picked === label];
+  const shows = (section) => !picked || CARD_SECTIONS[picked] === section;
   return (
     <>
       <Stats items={[
-        ['완료한 과정', doneText(mine), goTo('my-courses')],
-        ['완료한 강의', `${me.done} / ${totals.lectures}`, goTo('my-lectures')],
-        ['내 진도', percentText(me.percent), goTo('my-courses')],
+        card('완료한 과정', doneText(mine)),
+        card('완료한 강의', `${me.done} / ${totals.lectures}`),
+        card('내 진도', percentText(me.percent)),
         ['최근 학습', dayOf(me.lastAt), last ? () => onOpen(last) : null],
-        ['답변 기다리는 글', `${unanswered.length}건`, goTo('my-waiting')],
+        card('답변 기다리는 글', `${unanswered.length}건`),
       ]} />
       {next && (
         <div className="study-actions">
@@ -91,48 +92,70 @@ export function MyDashboard({ data, raw, code, onOpen, onOpenCourse }) {
         </div>
       )}
 
-      <h2 id="my-courses" tabIndex={-1}>내 과정</h2>
-      {mine.length === 0 ? <p className="study-card">아직 수강 중인 과정이 없습니다.</p> : (
-        <Table head={['과정', '진도', '상태', '기한']}
-          rows={mine.map((c) => [
-            c.id,
-            <button type="button" className="study-link" onClick={() => onOpenCourse(c.id)}>{c.name}</button>,
-            `${c.percent}%`,
-            c.complete ? '완료' : c.overdue ? '기한 지남' : '진행 중',
-            dueText(c.dueDate),
-          ])} />
+      {picked && (
+        <div className="study-actions">
+          <button type="button" className="study-link" onClick={() => setPicked(null)}>전체 보기</button>
+        </div>
       )}
 
-      <h2 id="my-lectures" tabIndex={-1}>내 강의</h2>
-      {raw.lectures.length === 0 ? <p className="study-card">아직 강의가 없습니다.</p> : (
-        <Table head={['강의', '분량', '상태']}
-          rows={raw.lectures.map((l) => [
-            l.id,
-            <button type="button" className="study-link" onClick={() => onOpen(l.id)}>{l.title}</button>,
-            `${l.pages}쪽${l.videoId ? ' · 영상' : ''}`,
-            statusOf(raw.progress[`${l.id}:${code}`], l.pages),
-          ])} />
+      {shows('courses') && (
+        <>
+        <h2>내 과정</h2>
+        {mine.length === 0 ? <p className="study-card">아직 수강 중인 과정이 없습니다.</p> : (
+          <Table head={['과정', '진도', '상태', '기한']}
+            rows={mine.map((c) => [
+              c.id,
+              <button type="button" className="study-link" onClick={() => onOpenCourse(c.id)}>{c.name}</button>,
+              `${c.percent}%`,
+              c.complete ? '완료' : c.overdue ? '기한 지남' : '진행 중',
+              dueText(c.dueDate),
+            ])} />
+        )}
+        </>
       )}
 
-      <h2 id="my-waiting" tabIndex={-1}>답변 기다리는 글</h2>
-      <Posts items={unanswered} empty="답변을 기다리는 글이 없습니다." action="강의에서 보기" onOpen={onOpen}>
-        {(p) => (
-          <>
-            <p className="study-hint">{dayOf(p.createdAt)} · {p.title}</p>
-            <p className="study-post__body">{p.body}</p>
-          </>
+      {shows('lectures') && (
+        <>
+        <h2>내 강의</h2>
+        {raw.lectures.length === 0 ? <p className="study-card">아직 강의가 없습니다.</p> : (
+          <Table head={['강의', '분량', '상태']}
+            rows={raw.lectures.map((l) => [
+              l.id,
+              <button type="button" className="study-link" onClick={() => onOpen(l.id)}>{l.title}</button>,
+              `${l.pages}쪽${l.videoId ? ' · 영상' : ''}`,
+              statusOf(raw.progress[`${l.id}:${code}`], l.pages),
+            ])} />
         )}
-      </Posts>
+        </>
+      )}
 
-      <h2>받은 답변</h2>
-      <Posts items={replies} empty="아직 받은 답변이 없습니다." action="강의에서 보기" onOpen={onOpen}>
-        {(p) => (
-          <>
-            <p className="study-hint">{dayOf(p.createdAt)} · {p.title} · 내 글: {p.question}</p>
-            <p className="study-post__body">{p.body}</p>
-          </>
-        )}
-      </Posts>
+      {shows('waiting') && (
+        <>
+        <h2>답변 기다리는 글</h2>
+        <Posts items={unanswered} empty="답변을 기다리는 글이 없습니다." action="강의에서 보기" onOpen={onOpen}>
+          {(p) => (
+            <>
+              <p className="study-hint">{dayOf(p.createdAt)} · {p.title}</p>
+              <p className="study-post__body">{p.body}</p>
+            </>
+          )}
+        </Posts>
+        </>
+      )}
+
+      {!picked && (
+        <>
+        <h2>받은 답변</h2>
+        <Posts items={replies} empty="아직 받은 답변이 없습니다." action="강의에서 보기" onOpen={onOpen}>
+          {(p) => (
+            <>
+              <p className="study-hint">{dayOf(p.createdAt)} · {p.title} · 내 글: {p.question}</p>
+              <p className="study-post__body">{p.body}</p>
+            </>
+          )}
+        </Posts>
+        </>
+      )}
     </>
   );
 }

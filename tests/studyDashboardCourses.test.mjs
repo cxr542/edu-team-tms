@@ -36,12 +36,28 @@ describe('dashboards show course completion', () => {
     expect(html).not.toContain('대기 과정');
   });
 
-  it('makes every learner card a way into its detail', () => {
-    const posts = [{ id: 'q', lectureId: 'x', userCode: 'A', parentId: null, body: '질문입니다', createdAt: 5 }];
-    const html = renderToStaticMarkup(React.createElement(MyDashboard, { data: summarize({ ...raw, learners: ['A'], posts }), raw: { ...raw, learners: ['A'], posts }, code: 'A', onOpen() {}, onOpenCourse() {} }));
+  const posts = [{ id: 'q', lectureId: 'x', userCode: 'A', parentId: null, body: '질문입니다', createdAt: 5 }];
+  const one = { ...raw, learners: ['A'], posts };
+  const mine = (defaultPick) => renderToStaticMarkup(React.createElement(MyDashboard, { data: summarize(one), raw: one, code: 'A', onOpen() {}, onOpenCourse() {}, defaultPick }));
+  const headings = (html) => [...html.matchAll(/<h2>([^<]*)<\/h2>/g)].map((m) => m[1]);
+  const pressed = (html) => [...html.matchAll(/aria-pressed="true"[^>]*><span class="study-hint">([^<]*)</g)].map((m) => m[1]);
+
+  it('shows everything until a card is picked', () => {
+    const html = mine();
     expect(html.match(/<button type="button" class="study-card study-stat"/g)).toHaveLength(5);
-    for (const id of ['my-courses', 'my-lectures', 'my-waiting']) expect(html).toContain(`id="${id}" tabindex="-1"`);
-    expect(html).toContain('질문입니다');
+    expect(headings(html)).toEqual(['내 과정', '내 강의', '답변 기다리는 글', '받은 답변']);
+    expect(pressed(html)).toEqual([]);
+    expect(html).not.toContain('전체 보기');
+  });
+
+  it('shows only the picked card’s detail, with a way back to everything', () => {
+    for (const [card, heading] of [['완료한 과정', '내 과정'], ['내 진도', '내 과정'], ['완료한 강의', '내 강의'], ['답변 기다리는 글', '답변 기다리는 글']]) {
+      const html = mine(card);
+      expect(headings(html)).toEqual([heading]);
+      expect(pressed(html)).toEqual([card]);
+      expect(html).toContain('>전체 보기</button>');
+    }
+    expect(mine('답변 기다리는 글')).toContain('질문입니다');
   });
 
   it('knows which lecture was studied last', () => {
