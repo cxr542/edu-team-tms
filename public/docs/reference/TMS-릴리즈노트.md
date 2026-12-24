@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-24
+
+### [신규] feat(study-room): 현황에 과정 완료 표시
+
+- feat(study-room): 현황에 과정 완료 표시
+- PR #368: https://github.com/cxr542/edu-team-tms/pull/368
+
 ## 2026-12-23
 
 ### [신규] feat(study-room): 슬라이드 크게 보기
