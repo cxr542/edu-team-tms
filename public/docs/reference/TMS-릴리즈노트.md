@@ -7,6 +7,11 @@
 
 ## 2026-12-24
 
+### [신규] feat(study-room): 강의 완료 자동 판정
+
+- feat(study-room): 강의 완료 자동 판정
+- PR #369: https://github.com/cxr542/edu-team-tms/pull/369
+
 ### [신규] feat(study-room): 현황에 과정 완료 표시
 
 - feat(study-room): 현황에 과정 완료 표시
