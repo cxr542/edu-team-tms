@@ -1,9 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { studyStore } from '../../hooks/useStudyRoom.js';
-import { courseRows, summarize } from '../../utils/studyDashboard.js';
+import { courseRows, learnerCourses, summarize } from '../../utils/studyDashboard.js';
+import { koreaDay } from '../../utils/studyCourses.js';
 import { statusOf } from '../../utils/studyStore.js';
 
 const percentText = (value) => (value === null ? '-' : `${value}%`);
+const dueText = (day) => (day ? `${Number(day.slice(5, 7))}월 ${Number(day.slice(8, 10))}일` : '없음');
+const doneText = (mine) => (mine.length ? `${mine.filter((c) => c.complete).length} / ${mine.length}` : '-');
 const dayOf = (at) => (at ? new Date(at).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' }) : '기록 없음');
 
 function Table({ head, rows }) {
@@ -53,13 +56,20 @@ function Posts({ items, empty, action, onOpen, children }) {
 /** 수강생 본인의 현황. */
 export function MyDashboard({ data, raw, code, onOpen }) {
   const { totals, learners: [me], unanswered, replies, next } = data;
+  const mine = learnerCourses(raw, code, koreaDay(Date.now()));
   return (
     <>
-      <Stats items={[['완료한 강의', `${me.done} / ${totals.lectures}`], ['내 진도', percentText(me.percent)], ['최근 학습', dayOf(me.lastAt)], ['답변 기다리는 글', `${unanswered.length}건`]]} />
+      <Stats items={[['완료한 과정', doneText(mine)], ['완료한 강의', `${me.done} / ${totals.lectures}`], ['내 진도', percentText(me.percent)], ['최근 학습', dayOf(me.lastAt)], ['답변 기다리는 글', `${unanswered.length}건`]]} />
       {next && (
         <div className="study-actions">
           <button type="button" className="study-btn" onClick={() => onOpen(next.id)}>이어서 학습: {next.title}</button>
         </div>
+      )}
+
+      <h2>내 과정</h2>
+      {mine.length === 0 ? <p className="study-card">아직 수강 중인 과정이 없습니다.</p> : (
+        <Table head={['과정', '진도', '상태', '기한']}
+          rows={mine.map((c) => [c.id, c.name, `${c.percent}%`, c.complete ? '완료' : c.overdue ? '기한 지남' : '진행 중', dueText(c.dueDate)])} />
       )}
 
       <h2>내 강의</h2>
@@ -97,9 +107,15 @@ export default function Dashboard({ role, onOpen }) {
   if (error) return <p className="study-error" role="alert">{error}</p>;
   if (!data) return <p>불러오는 중입니다.</p>;
   if (!role.isAdmin) return <MyDashboard data={data} raw={data.raw} code={role.userCode} onOpen={onOpen} />;
+  return <AdminDashboard data={data} onOpen={onOpen} />;
+}
+
+/** 관리자 현황. */
+export function AdminDashboard({ data, onOpen }) {
   const { totals, learners, lectures, unanswered } = data;
   const nameOf = (code) => data.raw.names[code] || code;
   const study = courseRows({ ...data.raw, courses: data.raw.courses || [], enrollments: data.raw.enrollments || [] });
+  const today = koreaDay(Date.now());
 
   return (
     <>
@@ -112,8 +128,8 @@ export default function Dashboard({ role, onOpen }) {
       )}
 
       <h2>수강생별</h2>
-      <Table head={['수강생', '완료', '평균 진도', '최근 학습', '질문·메모']}
-        rows={learners.map((r) => [r.code, nameOf(r.code), r.lectures ? `${r.done} / ${r.lectures}` : '-', percentText(r.percent), dayOf(r.lastAt), r.posts])} />
+      <Table head={['수강생', '완료한 과정', '완료한 강의', '평균 진도', '최근 학습', '질문·메모']}
+        rows={learners.map((r) => [r.code, nameOf(r.code), doneText(learnerCourses(data.raw, r.code, today)), r.lectures ? `${r.done} / ${r.lectures}` : '-', percentText(r.percent), dayOf(r.lastAt), r.posts])} />
 
       <h2>강의별</h2>
       {lectures.length === 0 ? <p className="study-card">아직 강의가 없습니다.</p> : (
