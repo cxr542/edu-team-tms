@@ -6,3 +6,4 @@ snapshots
 .env*
 .DS_Store
 .obsidian/
+public/journal-snapshot.json

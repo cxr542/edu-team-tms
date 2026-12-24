@@ -21,14 +21,18 @@ const candidates = [
 
 const srcPath = candidates.find((p) => fs.existsSync(p));
 
+if (argPath && !fs.existsSync(path.resolve(process.cwd(), argPath))) {
+  console.error(`❌ 지정한 파일이 없습니다: ${argPath}`);
+  process.exit(1);
+}
+
 if (!srcPath) {
   if (fs.existsSync(outPath)) {
     console.log('ℹ️  journal-snapshot 소스 없음 → 기존 public/journal-snapshot.json 유지');
     process.exit(0);
   }
-  console.error('❌ journal-snapshot.json 을 찾을 수 없습니다.');
-  console.error('   앱 「클라우드에 게시」로 받은 파일을 프로젝트 루트에 두거나 경로를 인자로 주세요.');
-  process.exit(1);
+  console.log('ℹ️  journal-snapshot 소스 없음 → 건너뜀');
+  process.exit(0);
 }
 
 const raw = JSON.parse(fs.readFileSync(srcPath, 'utf8'));
