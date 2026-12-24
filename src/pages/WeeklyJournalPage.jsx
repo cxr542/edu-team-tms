@@ -120,6 +120,7 @@ import {
 import { useJournalSupabaseFreshness } from '../hooks/useJournalSupabaseFreshness';
 import JournalTaskTitleCombobox from '../components/JournalTaskTitleCombobox';
 import { collectJournalTaskTitles } from '../utils/journalTaskTitleSuggestions';
+import JournalConflictPanel from '../components/JournalConflictPanel';
 import './WeeklyJournalPage.css';
 
 const MEMBER_IMPROVE_PROJECT_CODES = new Set(['B', 'C']);
@@ -136,7 +137,7 @@ const SUPABASE_AUTO_MIRROR_STATUS_LABEL = {
   queued: ' · Supabase 자동 미러 대기',
   saving: ' · Supabase 자동 미러 중',
   saved: ' · Supabase 자동 미러 완료',
-  conflict: ' · Supabase 자동 미러 충돌 — 원격이 더 최신',
+  conflict: ' · Supabase 자동 미러 충돌 — 아래에서 확인해 주세요',
   error: ' · Supabase 자동 미러 실패',
 };
 
@@ -1821,6 +1822,15 @@ export default function WeeklyJournalPage({ readOnly = false }) {
                 >
                   {supabaseAutoMirrorHint}
                 </p>
+              )}
+              {(showSupabaseAutoMirrorHint || showSupabaseMirrorTools) && (
+                <JournalConflictPanel
+                  conflicts={journal.meta?.syncConflicts?.[memberCode] || []}
+                  localSlice={journal.memberJournals?.[memberCode]}
+                  onResolve={(conflict, choice) =>
+                    journal.resolveSyncConflict(memberCode, conflict, choice)
+                  }
+                />
               )}
               <p className="journal-status-panel__save">
                 {localSavedAtLabel ? (
