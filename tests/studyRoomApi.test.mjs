@@ -625,3 +625,67 @@ describe('virtual learners', () => {
     expect(res.data.me.userCode).toBe('A');
   });
 });
+
+describe('course survey', () => {
+  const finish = (lectureId, userCode = 'A') => db.from('study_progress').upsert([{ id: `${lectureId}:${userCode}`, data: { id: `${lectureId}:${userCode}`, lectureId, userCode, seen: [], done: true } }]);
+  async function course() {
+    const id = await lecture();
+    const courseId = (await admin('room')).data.courses[0].id;
+    return { id, courseId };
+  }
+  const answer = { scores: [5, 3, 4], comment: '  도움이 됐습니다.  ' };
+
+  it('saves one answer from a learner who finished the course', async () => {
+    const { id, courseId } = await course();
+    expect((await yhkim('submitSurvey', { courseId, ...answer })).message).toBe('과정을 완료한 뒤에 낼 수 있습니다.');
+    await finish(id);
+    expect((await yhkim('submitSurvey', { courseId, ...answer })).ok).toBe(true);
+    expect((await yhkim('room')).data.mySurveys).toEqual({ [courseId]: { scores: [5, 3, 4], comment: '도움이 됐습니다.' } });
+    expect((await yhkim('submitSurvey', { courseId, ...answer })).message).toBe('이미 응답한 과정입니다.');
+  });
+
+  it('refuses a course the learner is not in, bad scores, a long comment and the admin', async () => {
+    const { id, courseId } = await course();
+    await finish(id);
+    const other = (await admin('saveCourse', { name: '다른 과정', lectureIds: [id], kind: 'open' })).data;
+    expect((await yhkim('submitSurvey', { courseId: other, ...answer })).status).toBe(403);
+    for (const scores of [[5, 3], [5, 3, 6], [0, 3, 4], [1.5, 3, 4], ['5', 3, 4], undefined]) {
+      expect((await yhkim('submitSurvey', { courseId, scores })).status).toBe(400);
+    }
+    expect((await yhkim('submitSurvey', { courseId, scores: [1, 1, 1], comment: 'a'.repeat(501) })).status).toBe(400);
+    expect((await admin('submitSurvey', { courseId, ...answer })).status).toBe(403);
+    expect((await admin('room')).data.surveyResults).toEqual({});
+  });
+
+  it('gives the admin averages and comments without who wrote them', async () => {
+    const { id, courseId } = await course();
+    await createAccount(db, { loginId: 'test1', name: '이시험', virtual: true }, 2);
+    await admin('assignCourse', { courseId, userCode: 'test1' });
+    await finish(id);
+    await finish(id, 'test1');
+    await yhkim('submitSurvey', { courseId, ...answer });
+    const res = { headers: {}, setHeader() {}, end(b) { this.body = JSON.parse(b); } };
+    await handleStudyRoom({ method: 'POST', headers: { referer: `${ORIGIN}/admin`, cookie: cookie() }, body: { action: 'submitSurvey', as: 'test1', args: { courseId, scores: [4, 4, 4] } } }, res, db);
+    expect(res.body.ok).toBe(true);
+    expect((await admin('room')).data.surveyResults[courseId]).toEqual({ count: 2, averages: [4.5, 3.5, 4], comments: ['도움이 됐습니다.'] });
+    expect((await yhkim('room')).data.surveyResults).toBeUndefined();
+  });
+
+  it('keeps the answer when the learner is removed and drops it with the course', async () => {
+    const { id, courseId } = await course();
+    await finish(id);
+    await yhkim('submitSurvey', { courseId, ...answer });
+    await admin('removeEnrollment', { courseId, userCode: 'A' });
+    expect((await admin('room')).data.surveyResults[courseId].count).toBe(1);
+    await admin('deleteCourse', { id: courseId });
+    expect((await db.from('study_surveys').select('data')).data).toEqual([]);
+  });
+
+  it('still opens the rooms before the survey table exists', async () => {
+    await course();
+    const from = db.from;
+    const client = { ...db, from: (t) => (t === 'study_surveys' ? { select: async () => ({ data: null, error: { message: 'no table' } }) } : from(t)) };
+    expect((await yhkim('room', {}, { client })).data.mySurveys).toEqual({});
+    expect((await admin('room', {}, { client })).data.surveyResults).toEqual({});
+  });
+});

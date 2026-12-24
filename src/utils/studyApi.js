@@ -103,6 +103,7 @@ export function createStudyApi(fetchFn) {
     removeEnrollment: serial((courseId, userCode) => call('removeEnrollment', { courseId, userCode })),
     requestCourse: serial((courseId) => call('requestCourse', { courseId })),
     cancelRequest: serial((courseId) => call('cancelRequest', { courseId })),
+    submitSurvey: serial((courseId, scores, comment) => call('submitSurvey', { courseId, scores, comment })),
     loadRoom: () => call('room'),
     loadDashboard: () => call('dashboard'),
     listPosts: (lectureId) => call('posts', { lectureId }),

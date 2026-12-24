@@ -12,7 +12,7 @@ export function makeFakeSupabase(seed = {}) {
     admin_login_attempts: [],
     ...seed,
   };
-  const pk = { ledger_transactions: 'id', ledger_categories: 'id', ledger_settings: 'key', reference_doc_uploads: 'id', reference_doc_submissions: 'id', lunch_visits: 'id', lunch_spots: 'id', study_users: 'id', study_courses: 'id', study_enrollments: 'id' };
+  const pk = { ledger_transactions: 'id', ledger_categories: 'id', ledger_settings: 'key', reference_doc_uploads: 'id', reference_doc_submissions: 'id', lunch_visits: 'id', lunch_spots: 'id', study_users: 'id', study_courses: 'id', study_enrollments: 'id', study_surveys: 'id' };
   const log = [];
 
   function builder(name) {
