@@ -48,7 +48,7 @@ export const LUNCH_TAGS = {
 };
 
 export const DEFAULT_LUNCH_FILTERS = {
-  priceLevel: LUNCH_PRICE_WITHIN,
+  priceLevel: 0, // 이내·초과를 함께 보여준다
   maxWalkMinutes: 0,
   tags: [],
   historySkipDays: 7,
@@ -56,3 +56,19 @@ export const DEFAULT_LUNCH_FILTERS = {
 
 export const KAKAO_SEARCH_CACHE_KEY = 'tms-lunch-kakao-cache-v1';
 export const KAKAO_CACHE_TTL_MS = 10 * 60 * 1000;
+
+/** 추천 점수 가중치 — 팀 의견에 따라 여기서 조정 */
+export const LUNCH_SCORE = {
+  base: 1,
+  budget: 3, // 식대 이내 + 대표 메뉴가 13,000원에 가까울수록
+  unvisited: 3, // 14일 이상 안 갔거나 기록이 없으면 전부
+  unvisitedFullDays: 14,
+  frequent: 2, // 감점: 최근 30일 5회 이상
+  frequentCount: 5,
+  walk: 2,
+  walkFarMinutes: 15,
+  tag: 1.5,
+  teamWeight: 1, // (weight - 1) 에 곱한다
+  category: 1.5, // 감점: 직전에 추천한 카테고리
+  topK: 5,
+};

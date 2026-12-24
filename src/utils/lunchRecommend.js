@@ -1,8 +1,12 @@
 import {
+  LUNCH_ALLOWANCE_WON,
   LUNCH_PRICE_OVER,
   LUNCH_PRICE_UNKNOWN,
   LUNCH_PRICE_WITHIN,
+  LUNCH_SCORE,
+  LUNCH_TAGS,
 } from '../constants/lunchPick.js';
+import { enrichSpotWithPriceInfo, formatMenuPrice } from './lunchMenuPrice.js';
 
 /** @param {LunchSpot} spot @param {number} filterLevel */
 function matchesPriceFilter(spot, filterLevel) {
@@ -26,7 +30,7 @@ function matchesPriceFilter(spot, filterLevel) {
  * @param {{ priceLevel: number, maxWalkMinutes: number, tags: string[], excludeIds: Set<string> }} filters
  */
 export function spotMatchesFilters(spot, filters) {
-  if (filters.excludeIds.has(spot.id)) return false;
+  if (spot.active === false || filters.excludeIds.has(spot.id)) return false;
   if (filters.priceLevel > 0 && !matchesPriceFilter(spot, filters.priceLevel)) return false;
   if (filters.maxWalkMinutes > 0 && spot.walkMinutes > filters.maxWalkMinutes) return false;
   if (filters.tags.length > 0) {
@@ -198,4 +202,102 @@ export function balanceKakaoWeights(pool) {
   if (kakaoWeight <= cap) return pool;
   const ratio = cap / kakaoWeight;
   return pool.map((s) => (s.source === 'kakao' ? { ...s, weight: (s.weight ?? 1) * ratio } : s));
+}
+
+/**
+ * 점수와 추천 이유. 이유는 점수가 큰 요인부터 최대 3개, 없어도 1줄은 준다.
+ * @param {LunchSpot & { representativeMenu?: { priceWon?: number } | null }} spot 가격 정보를 붙인 식당
+ * @param {{
+ *   visitStats?: Record<string, { lastVisitedAt: string, visitCount: number, recentCount?: number }>,
+ *   tags?: string[],
+ *   recentCategories?: Set<string>,
+ *   now?: Date,
+ * }} [context]
+ */
+export function scoreLunchSpot(spot, context = {}) {
+  const { visitStats = {}, tags = [], recentCategories = new Set(), now = new Date() } = context;
+  const w = LUNCH_SCORE;
+  const factors = [];
+  let score = w.base;
+  const add = (points, reason) => {
+    score += points;
+    if (reason && points > 0) factors.push({ points, reason });
+  };
+
+  if (spot.priceLevel === LUNCH_PRICE_WITHIN) {
+    const price = spot.representativeMenu?.priceWon;
+    if (Number.isFinite(price)) add(w.budget * (price / LUNCH_ALLOWANCE_WON), `식대 이내 ${formatMenuPrice(price)}`);
+    else add(w.budget / 2, '식대 이내');
+  }
+
+  const stat = visitStats[spot.id];
+  if (!stat) {
+    add(w.unvisited, '방문 기록 없음');
+  } else {
+    const days = Math.max(0, Math.floor((now - new Date(stat.lastVisitedAt)) / (24 * 60 * 60 * 1000)));
+    add(w.unvisited * Math.min(1, days / w.unvisitedFullDays), `${days}일 미방문`);
+    if ((stat.recentCount || 0) >= w.frequentCount) add(-w.frequent);
+  }
+
+  if (Number.isFinite(spot.walkMinutes)) {
+    add(w.walk * Math.max(0, 1 - spot.walkMinutes / w.walkFarMinutes), `도보 ${spot.walkMinutes}분`);
+  }
+  for (const t of tags) {
+    if (spot.tags?.includes(t)) add(w.tag, `${LUNCH_TAGS[t]?.label || t} 태그`);
+  }
+  add(w.teamWeight * ((spot.weight ?? 1) - 1), '팀 선호');
+  if (recentCategories.has(spot.category)) add(-w.category);
+
+  const reasons = factors
+    .sort((a, b) => b.points - a.points)
+    .slice(0, 3)
+    .map((f) => f.reason);
+  return { score: Math.max(0.1, score), reasons: reasons.length ? reasons : ['조건에 맞는 후보'] };
+}
+
+/** 점수 상위 K곳(카카오는 따로 K곳) 중 점수 가중 랜덤. 카카오 몫은 30%를 넘지 않는다. */
+function pickByScore(pool, count, context, random) {
+  const picked = [];
+  const seen = new Set(context.recentCategories);
+  let rest = pool;
+  while (picked.length < count && rest.length) {
+    const scored = rest
+      .map((spot) => {
+        const { score, reasons } = scoreLunchSpot(spot, { ...context, recentCategories: seen });
+        return { spot, reasons, source: spot.source, weight: score };
+      })
+      .sort((a, b) => b.weight - a.weight);
+    const candidates = [
+      ...scored.filter((c) => c.source !== 'kakao').slice(0, LUNCH_SCORE.topK),
+      ...scored.filter((c) => c.source === 'kakao').slice(0, LUNCH_SCORE.topK),
+    ];
+    const [chosen] = pickWeightedRandom(
+      balanceKakaoWeights(candidates).map((c) => ({ ...c, id: c.spot.id })),
+      1,
+      random
+    );
+    picked.push({ ...chosen.spot, reasons: chosen.reasons });
+    seen.add(chosen.spot.category);
+    rest = rest.filter((s) => s.id !== chosen.spot.id);
+  }
+  return picked;
+}
+
+/**
+ * v2 추천: 식대 이내 1~2곳, 초과 0~1곳, 가격 미확인은 따로.
+ * @param {LunchSpot[]} spots
+ * @param {{ priceLevel: number, maxWalkMinutes: number, tags: string[], excludeIds: Set<string> }} filters
+ * @param {{ visitStats?: object, recentCategories?: Set<string>, now?: Date, random?: () => number }} [options]
+ */
+export function recommendLunchV2(spots, filters, options = {}) {
+  const { random = Math.random, ...rest } = options;
+  const context = { ...rest, tags: filters.tags };
+  const pool = filterSpots(spots.map((s) => enrichSpotWithPriceInfo(s)), filters);
+  const band = (level) => pool.filter((s) => (s.priceLevel ?? LUNCH_PRICE_UNKNOWN) === level);
+  return {
+    within: pickByScore(band(LUNCH_PRICE_WITHIN), 2, context, random),
+    over: pickByScore(band(LUNCH_PRICE_OVER), 1, context, random),
+    unknown: pickByScore(band(LUNCH_PRICE_UNKNOWN), 2, context, random),
+    poolSize: pool.length,
+  };
 }

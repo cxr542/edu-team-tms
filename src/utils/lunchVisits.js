@@ -264,7 +264,7 @@ export function menuSuggestionsFor(spot, visits, limit = 8) {
     .sort((a, b) => b.count - a.count || (a.lastDay < b.lastDay ? 1 : -1))
     .forEach((m) => push(m.menu));
 
-  (spot?.menus || []).forEach((m) => push(m?.name));
+  (spot?.menus || []).forEach((m) => m?.active !== false && push(m?.name));
   (spot?.menuHints || []).forEach(push);
   return out.slice(0, limit);
 }

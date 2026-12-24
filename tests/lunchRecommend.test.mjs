@@ -9,6 +9,8 @@ import {
   pickWeightedRandom,
   pickWithPricePriority,
   recommendLunch,
+  recommendLunchV2,
+  scoreLunchSpot,
   spotMatchesFilters,
 } from '../src/utils/lunchRecommend.js';
 
@@ -182,5 +184,111 @@ describe('mergeKakaoIntoCatalog', () => {
 
   it('카카오 결과가 없으면 팀 목록 그대로', () => {
     expect(mergeKakaoIntoCatalog(team, [])).toBe(team);
+  });
+});
+
+const NOW = new Date('2026-07-20T03:00:00.000Z');
+const daysAgo = (n) => new Date(NOW.getTime() - n * 86400000).toISOString();
+const ALL = { priceLevel: 0, maxWalkMinutes: 0, tags: [], excludeIds: new Set() };
+const menuSpot = (id, priceWon, extra = {}) => ({
+  id,
+  name: id,
+  category: '한식',
+  walkMinutes: 5,
+  tags: [],
+  menus: [{ name: `${id} 메뉴`, priceWon }],
+  ...extra,
+});
+
+describe('scoreLunchSpot', () => {
+  it('식대 이내 대표 메뉴가 13,000원에 가까울수록 높다', () => {
+    const near = scoreLunchSpot({ ...menuSpot('a', 12500), priceLevel: 1, representativeMenu: { priceWon: 12500 } }, { now: NOW });
+    const far = scoreLunchSpot({ ...menuSpot('b', 6000), priceLevel: 1, representativeMenu: { priceWon: 6000 } }, { now: NOW });
+    expect(near.score).toBeGreaterThan(far.score);
+  });
+
+  it('오래 안 간 곳·가까운 곳·선택 태그를 가산하고 이유를 문장으로 준다', () => {
+    const spot = { id: 'a', category: '한식', priceLevel: 1, walkMinutes: 5, tags: ['noodle'] };
+    const r = scoreLunchSpot(spot, {
+      now: NOW,
+      tags: ['noodle'],
+      visitStats: { a: { lastVisitedAt: daysAgo(9), visitCount: 1, recentCount: 1 } },
+    });
+    const recent = scoreLunchSpot(spot, { now: NOW, visitStats: { a: { lastVisitedAt: daysAgo(1), visitCount: 1 } } });
+    expect(r.score).toBeGreaterThan(recent.score);
+    expect(r.reasons.length).toBeGreaterThanOrEqual(2);
+    expect(r.reasons.length).toBeLessThanOrEqual(3);
+    expect(r.reasons).toContain('9일 미방문');
+    expect(r.reasons).toContain('면/국물 태그');
+  });
+
+  it('최근 30일 5회 이상·같은 카테고리 반복은 감점', () => {
+    const spot = { id: 'a', category: '한식', priceLevel: 1, walkMinutes: 5 };
+    const base = scoreLunchSpot(spot, { now: NOW }).score;
+    const often = scoreLunchSpot(spot, {
+      now: NOW,
+      visitStats: { a: { lastVisitedAt: daysAgo(30), visitCount: 5, recentCount: 5 } },
+    }).score;
+    expect(often).toBeLessThan(base);
+    expect(scoreLunchSpot(spot, { now: NOW, recentCategories: new Set(['한식']) }).score).toBeLessThan(base);
+  });
+
+  it('점수 요인이 없어도 이유가 한 줄은 있다', () => {
+    const r = scoreLunchSpot({ id: 'a', category: '한식', priceLevel: 0, walkMinutes: 30 }, {
+      now: NOW,
+      visitStats: { a: { lastVisitedAt: daysAgo(0), visitCount: 1 } },
+    });
+    expect(r.reasons.length).toBe(1);
+  });
+});
+
+describe('recommendLunchV2', () => {
+  it('식대 이내 1~2곳과 초과 1곳을 함께 주고 카드마다 이유가 있다', () => {
+    const list = [menuSpot('in1', 9000), menuSpot('in2', 11000), menuSpot('in3', 8000), menuSpot('over1', 15000), menuSpot('over2', 16000)];
+    const r = recommendLunchV2(list, ALL, { now: NOW, random: () => 0.3 });
+    expect(r.within).toHaveLength(2);
+    expect(r.over).toHaveLength(1);
+    expect(r.unknown).toHaveLength(0);
+    expect(r.poolSize).toBe(5);
+    for (const s of [...r.within, ...r.over]) expect(s.reasons.length).toBeGreaterThan(0);
+  });
+
+  it('menus 없는 카카오 식당은 초과가 아니라 가격 미확인', () => {
+    const kakao = kakaoPlaceToSpot({ id: '9', name: '카카오집', category: '한식', walkMinutes: 3 });
+    const r = recommendLunchV2([kakao, menuSpot('over', 15000)], ALL, { now: NOW });
+    expect(r.unknown.map((s) => s.id)).toEqual(['kakao-9']);
+    expect(r.over.map((s) => s.id)).toEqual(['over']);
+    expect(r.within).toHaveLength(0);
+  });
+
+  it('방문 기록 후 7일 안에는 다시 추천하지 않는다', () => {
+    const list = [menuSpot('a', 9000), menuSpot('b', 9000)];
+    const history = { a: new Date().toISOString() };
+    const excludeIds = buildHistoryExcludeIds(Object.keys(history), history, 7);
+    const r = recommendLunchV2(list, { ...ALL, excludeIds }, {});
+    expect(r.within.map((s) => s.id)).toEqual(['b']);
+  });
+
+  it('active: false 식당은 빠지고, active: false 메뉴는 대표 메뉴가 되지 않는다', () => {
+    const closed = menuSpot('closed', 9000, { active: false });
+    const soldOut = menuSpot('x', 9000, {
+      menus: [
+        { name: '단종', priceWon: 9000, active: false },
+        { name: '정식', priceWon: 15000 },
+      ],
+    });
+    const r = recommendLunchV2([closed, soldOut], ALL, { now: NOW });
+    expect(r.poolSize).toBe(1);
+    expect(r.within).toHaveLength(0);
+    expect(r.over[0].representativeMenu.name).toBe('정식');
+  });
+
+  it('식당이 많이 섞인 카카오 후보는 팀 식당을 밀어내지 않는다', () => {
+    const team = [{ id: 't', name: 't', category: '한식', priceLevel: 0, walkMinutes: 12, weight: 1 }];
+    const kakao = Array.from({ length: 20 }, (_, i) =>
+      kakaoPlaceToSpot({ id: `${i}`, name: `k${i}`, category: '분식', walkMinutes: 1 })
+    );
+    const r = recommendLunchV2([...team, ...kakao], ALL, { now: NOW, random: () => 0 });
+    expect(r.unknown.map((s) => s.id)).toContain('t');
   });
 });

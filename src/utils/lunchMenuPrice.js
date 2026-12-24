@@ -6,7 +6,7 @@ import {
 } from '../constants/lunchPick.js';
 
 /**
- * @typedef {{ name: string, priceWon?: number }} LunchMenuItem
+ * @typedef {{ name: string, priceWon?: number, active?: boolean }} LunchMenuItem
  * @typedef {import('../hooks/useLunchSpots').LunchSpot & {
  *   menus?: LunchMenuItem[],
  *   representativeMenu?: LunchMenuItem | null,
@@ -35,7 +35,7 @@ export function attachEstimatedMenusIfMissing(spot) {
  * @param {number} [allowanceWon]
  */
 export function deriveLunchPriceInfo(spot, allowanceWon = LUNCH_ALLOWANCE_WON) {
-  const menus = (spot.menus || []).filter((m) => m?.name);
+  const menus = (spot.menus || []).filter((m) => m?.name && m.active !== false);
 
   const priced = menus.filter((m) => Number.isFinite(m.priceWon) && m.priceWon > 0);
   const within = priced.filter((m) => m.priceWon <= allowanceWon);
@@ -92,4 +92,13 @@ export function enrichSpotWithPriceInfo(spot, allowanceWon = LUNCH_ALLOWANCE_WON
     priceFromMenus: info.priceFromMenus,
     priceIsEstimated: info.isEstimated,
   };
+}
+
+/**
+ * 대표 메뉴가 식대를 넘는 금액. 메뉴 가격을 모르면 null(추정하지 않는다).
+ * @param {LunchSpotEnriched} spot enrichSpotWithPriceInfo 결과
+ */
+export function excessWon(spot, allowanceWon = LUNCH_ALLOWANCE_WON) {
+  const price = spot.representativeMenu?.priceWon;
+  return Number.isFinite(price) && price > allowanceWon ? price - allowanceWon : null;
 }

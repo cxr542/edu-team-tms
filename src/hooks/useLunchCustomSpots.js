@@ -58,7 +58,7 @@ export function normalizeCustomSpot(input) {
     id: input.id || createCustomSpotId(),
     name: String(input.name || '').trim(),
     category: String(input.category || '기타').trim(),
-    priceLevel: Number(input.priceLevel) === 2 ? 2 : 1,
+    priceLevel: [0, 2].includes(input.priceLevel) ? input.priceLevel : Number(input.priceLevel) === 2 ? 2 : 1,
     walkMinutes: Math.max(1, Number(input.walkMinutes) || 5),
     exitHint: String(input.exitHint || '').trim(),
     tags,

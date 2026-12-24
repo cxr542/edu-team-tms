@@ -44,11 +44,12 @@ import {
   buildHistoryExcludeIds,
   kakaoPlaceToSpot,
   mergeKakaoIntoCatalog,
-  recommendLunch,
+  recommendLunchV2,
 } from '../utils/lunchRecommend';
 import { probeKakaoLocal, searchKakaoLocal } from '../utils/lunchKakaoApi';
 import { getCategoryVisual } from '../utils/lunchCategoryVisual';
-import { enrichSpotWithPriceInfo, formatMenuPrice } from '../utils/lunchMenuPrice';
+import { enrichSpotWithPriceInfo, excessWon, formatMenuPrice } from '../utils/lunchMenuPrice';
+import { buildVisitStats, lastVisitMap, visitSummary } from '../utils/lunchHistory';
 import {
   buildWeekView,
   findRegularSpots,
@@ -89,6 +90,14 @@ function RegularBadge({ label = '단골', compact = false }) {
 }
 import './LunchPickPage.css';
 
+const EMPTY_PICK = { within: [], over: [], unknown: [], poolSize: 0 };
+
+const PRICE_SECTIONS = [
+  { key: 'within', level: LUNCH_PRICE_WITHIN, title: `식대 이내 (${LUNCH_ALLOWANCE_WON.toLocaleString('ko-KR')}원)` },
+  { key: 'over', level: LUNCH_PRICE_OVER, title: '식대 초과' },
+  { key: 'unknown', level: LUNCH_PRICE_UNKNOWN, title: '가격 미확인' },
+];
+
 const TABS = [
   { id: 'today', label: '추천' },
   { id: 'catalog', label: '식당' },
@@ -121,6 +130,7 @@ function SpotCard({
   onEdit,
   onRemove,
   regular = false,
+  visitText = '',
 }) {
   const priced = enrichSpotWithPriceInfo(spot);
   const visual = getCategoryVisual(priced.category, priced.tags);
@@ -181,7 +191,7 @@ function SpotCard({
                     : ''
               }`}
             >
-              {priceLabel(displayLevel)}
+              {excessWon(priced) ? `+${formatMenuPrice(excessWon(priced))} 초과` : priceLabel(displayLevel)}
             </span>
           )}
         </div>
@@ -225,6 +235,7 @@ function SpotCard({
             </p>
           )}
         {priced.teamNote && <p className="lunch-card__note">{priced.teamNote}</p>}
+        <WhyLines visitText={visitText} />
         {priced.tags?.length > 0 && (
           <div className="lunch-card__tags">
             {priced.tags.map((t) => (
@@ -286,6 +297,16 @@ function SpotCard({
   );
 }
 
+/** 추천 이유 + 방문 기록 한 줄씩 */
+function WhyLines({ reasons, visitText }) {
+  return (
+    <>
+      {reasons?.length > 0 && <p className="lunch-why">추천 이유: {reasons.join(' · ')}</p>}
+      {visitText && <p className="lunch-why lunch-why--visit">{visitText}</p>}
+    </>
+  );
+}
+
 /** 카드 한 줄 요약: 종류 · 도보 · 출구 */
 function spotMetaLine(spot) {
   return [
@@ -308,14 +329,20 @@ function spotMenuLine(spot) {
   return '';
 }
 
-function PricePill({ level }) {
+function PricePill({ level, excess = null }) {
   if (level === LUNCH_PRICE_WITHIN) return <span className="lunch-pill lunch-pill--ok">식대 이내</span>;
-  if (level === LUNCH_PRICE_OVER) return <span className="lunch-pill lunch-pill--over">식대 초과</span>;
+  if (level === LUNCH_PRICE_OVER) {
+    return (
+      <span className="lunch-pill lunch-pill--over">
+        {excess ? `+${formatMenuPrice(excess)} 초과` : '식대 초과'}
+      </span>
+    );
+  }
   return <span className="lunch-pill">가격 미확인</span>;
 }
 
 /** C안 — 오늘의 픽 (가로형 카드) */
-function PickHero({ spot, todayVisit, busy, regular = false, onChoose, onReroll, onExclude, onUndo, onEdit }) {
+function PickHero({ spot, todayVisit, busy, regular = false, visitText = '', onChoose, onReroll, onExclude, onUndo, onEdit }) {
   const priced = enrichSpotWithPriceInfo(spot);
   const visual = getCategoryVisual(priced.category, priced.tags);
   const chosen = todayVisit?.spotId === spot.id;
@@ -353,10 +380,11 @@ function PickHero({ spot, todayVisit, busy, regular = false, onChoose, onReroll,
           )
         ) : (
           <div className="lunch-hero__menu">
-            <PricePill level={priced.priceLevel} />
+            <PricePill level={priced.priceLevel} excess={excessWon(priced)} />
             {menu && <span>{menu}</span>}
           </div>
         )}
+        <WhyLines reasons={chosen ? null : spot.reasons} visitText={visitText} />
         {priced.teamNote && <p className="lunch-hero__note">“{priced.teamNote}”</p>}
         {priced.tags?.length > 0 && (
           <div className="lunch-hero__tags">
@@ -409,7 +437,7 @@ function PickHero({ spot, todayVisit, busy, regular = false, onChoose, onReroll,
 }
 
 /** C안 — 대안 미니 카드 */
-function AltMini({ spot, busy, regular = false, onChoose, onExclude }) {
+function AltMini({ spot, busy, regular = false, visitText = '', onChoose, onExclude }) {
   const priced = enrichSpotWithPriceInfo(spot);
   const visual = getCategoryVisual(priced.category, priced.tags);
   const menu = spotMenuLine(priced);
@@ -427,7 +455,11 @@ function AltMini({ spot, busy, regular = false, onChoose, onExclude }) {
           <p>{[priced.category, priced.walkMinutes != null ? `${priced.walkMinutes}분` : ''].filter(Boolean).join(' · ')}</p>
         </div>
       </div>
-      {menu && <p className="lunch-mini__menu">{menu}</p>}
+      <div className="lunch-mini__price">
+        <PricePill level={priced.priceLevel} excess={excessWon(priced)} />
+        {menu && <span className="lunch-mini__menu">{menu}</span>}
+      </div>
+      <WhyLines reasons={spot.reasons} visitText={visitText} />
       <div className="lunch-mini__actions">
         <button type="button" className="lunch-link lunch-link--strong" onClick={() => onChoose(spot)} disabled={busy}>
           이걸로
@@ -1007,7 +1039,9 @@ export default function LunchPickPage() {
   const [showOriginSettings, setShowOriginSettings] = useState(false);
   const [filters, setFilters] = useState(DEFAULT_LUNCH_FILTERS);
   const [sessionExclude, setSessionExclude] = useState(() => new Set(readSessionExclude()));
-  const [pick, setPick] = useState({ primary: null, alternatives: [], poolSize: 0 });
+  const [pick, setPick] = useState(EMPTY_PICK);
+  /** 직전에 추천한 카테고리 — 다시 뽑을 때 감점 */
+  const recentCategoriesRef = useRef(new Set());
   const [catalogQuery, setCatalogQuery] = useState('');
   const [searchQuery, setSearchQuery] = useState(() => origin.searchHint || '파크원타워 맛집');
   const [searchResults, setSearchResults] = useState([]);
@@ -1037,10 +1071,17 @@ export default function LunchPickPage() {
   /** 관리자 화면처럼 구성원이 없는 주소: 개인 기록이 없으니 브라우저 기록으로 대신하지도 않는다 */
   const noMember = visitsStatus === 'no-member';
 
+  const localVisits = useMemo(() => lastVisitMap(history), [history]);
+  const visitStats = useMemo(
+    () => buildVisitStats(serverReady ? serverVisits : [], history),
+    [serverReady, serverVisits, history]
+  );
+  const visitText = (spot) => visitSummary(visitStats[spot.id]);
+
   /** 서버 기록 + 브라우저 기록을 합친 식당별 마지막 방문 (추천 제외용) */
   const mergedHistory = useMemo(
-    () => mergeVisitHistory(serverReady ? serverVisits : [], history),
-    [serverReady, serverVisits, history]
+    () => mergeVisitHistory(serverReady ? serverVisits : [], localVisits),
+    [serverReady, serverVisits, localVisits]
   );
 
   const historyExclude = useMemo(
@@ -1053,8 +1094,8 @@ export default function LunchPickPage() {
     if (serverReady) return serverVisits;
     if (visitsStatus === 'loading' || noMember) return [];
     const byId = new Map(catalogSpots.map((s) => [s.id, s]));
-    return visitsFromLegacyHistory(history, (id) => byId.get(id));
-  }, [serverReady, noMember, visitsStatus, serverVisits, history, catalogSpots]);
+    return visitsFromLegacyHistory(localVisits, (id) => byId.get(id));
+  }, [serverReady, noMember, visitsStatus, serverVisits, localVisits, catalogSpots]);
 
   const todayVisit = useMemo(
     () => displayVisits.find((v) => v.day === todayKey) || null,
@@ -1146,9 +1187,13 @@ export default function LunchPickPage() {
 
   const runPick = useCallback(() => {
     const excludeIds = new Set([...sessionExclude, ...historyExclude]);
-    const result = recommendLunch(spotsForPick, { ...filters, excludeIds }, sessionExclude);
+    const result = recommendLunchV2(spotsForPick, { ...filters, excludeIds }, {
+      visitStats,
+      recentCategories: recentCategoriesRef.current,
+    });
+    recentCategoriesRef.current = new Set([...result.within, ...result.over, ...result.unknown].map((s) => s.category));
     setPick(result);
-  }, [spotsForPick, filters, sessionExclude, historyExclude]);
+  }, [spotsForPick, filters, sessionExclude, historyExclude, visitStats]);
 
   const runPickRef = useRef(runPick);
   runPickRef.current = runPick;
@@ -1161,7 +1206,7 @@ export default function LunchPickPage() {
 
   useEffect(() => {
     if (!spotsLoading && !spots.length) {
-      setPick({ primary: null, alternatives: [], poolSize: 0 });
+      setPick(EMPTY_PICK);
     }
   }, [spotsLoading, spots.length]);
 
@@ -1185,6 +1230,8 @@ export default function LunchPickPage() {
       setRegisterToast('관리자 화면에서는 점심 기록을 남기지 않아요. 「구성원 A」 화면에서 기록해 주세요.');
       return;
     }
+    // 오늘 다른 곳을 골랐다가 바꾸면 앞의 방문 표시는 되돌린다.
+    if (todayVisit && todayVisit.spotId !== spot.id) unmarkVisited(todayVisit.spotId);
     markVisited(spot.id);
     if (!serverReady) {
       setRegisterToast(`「${spot.name}」을(를) 이 브라우저에 기록했어요. (서버 기록 사용 불가)`);
@@ -1202,14 +1249,73 @@ export default function LunchPickPage() {
     const found = catalogSpots.find((s) => s.id === todayVisit.spotId) || spots.find((s) => s.id === todayVisit.spotId);
     return found || { id: todayVisit.spotId, name: todayVisit.spotName, category: todayVisit.category || '' };
   }, [todayVisit, catalogSpots, spots]);
-  const heroSpot = todaySpot || pick.primary;
-  const altSpots = useMemo(
-    () =>
-      [pick.primary, ...pick.alternatives]
-        .filter((s) => s && s.id !== heroSpot?.id)
-        .slice(0, 3),
-    [pick, heroSpot]
+  // 오늘 고른 곳이 있으면 맨 위에 크게, 없으면 첫 추천(이내 → 미확인 → 초과)을 그 구역에서 크게 보여준다.
+  const topPick = pick.within[0] || pick.unknown[0] || pick.over[0] || null;
+  const heroSpot = todaySpot || topPick;
+
+  const renderHero = (spot) => (
+    <PickHero
+      spot={spot}
+      todayVisit={todayVisit}
+      busy={visitBusy}
+      regular={regularLabel(spot)}
+      visitText={visitText(spot)}
+      onChoose={handleVisit}
+      onReroll={runPick}
+      onExclude={handleExclude}
+      onUndo={handleUndoToday}
+      onEdit={canManageSpot(spot) ? handleStartEdit : undefined}
+    />
   );
+
+  const renderSection = ({ key, level, title }) => {
+    const items = pick[key].filter((s) => s.id !== todaySpot?.id);
+    const hasHero = !todaySpot && items.some((s) => s.id === heroSpot?.id);
+    const minis = items.filter((s) => !hasHero || s.id !== heroSpot.id);
+    const hiddenByFilter = filters.priceLevel > 0 && level !== LUNCH_PRICE_UNKNOWN && filters.priceLevel !== level;
+    const body = (
+      <>
+        {hasHero && renderHero(heroSpot)}
+        {minis.length > 0 && (
+          <div className="lunch-mini-grid">
+            {minis.map((s) => (
+              <AltMini
+                key={s.id}
+                spot={s}
+                busy={visitBusy}
+                regular={regularLabel(s)}
+                visitText={visitText(s)}
+                onChoose={handleVisit}
+                onExclude={handleExclude}
+              />
+            ))}
+          </div>
+        )}
+        {items.length === 0 && (
+          <p className="lunch-section__empty">
+            {hiddenByFilter ? '식대 조건 때문에 숨겼어요.' : '지금 조건에 맞는 곳이 없어요.'}
+          </p>
+        )}
+      </>
+    );
+    if (key === 'unknown') {
+      if (!items.length) return null;
+      return (
+        <details key={key} className="lunch-section" open={hasHero || undefined}>
+          <summary className="lunch-c__heading">
+            {title} {items.length}곳
+          </summary>
+          {body}
+        </details>
+      );
+    }
+    return (
+      <section key={key} className="lunch-section" aria-label={title}>
+        <h2 className="lunch-c__heading">{title}</h2>
+        {body}
+      </section>
+    );
+  };
 
   const handleUndoToday = async () => {
     if (todayVisit) unmarkVisited(todayVisit.spotId);
@@ -1223,6 +1329,7 @@ export default function LunchPickPage() {
   /** 이번 주 칸에서 고른 날 점심 기록. 성공하면 true */
   const handleRecordDay = async (day, spot) => {
     if (day.isToday) {
+      if (todayVisit && todayVisit.spotId !== spot.id) unmarkVisited(todayVisit.spotId);
       markVisited(spot.id);
     }
     setVisitBusy(true);
@@ -1320,7 +1427,7 @@ export default function LunchPickPage() {
       addedAt: spot.addedAt || '',
       name: spot.name || '',
       category: spot.category || '한식',
-      priceLevel: spot.priceLevel || LUNCH_PRICE_WITHIN,
+      priceLevel: spot.priceLevel ?? LUNCH_PRICE_WITHIN,
       walkMinutes: String(spot.walkMinutes ?? 5),
       exitHint: spot.exitHint || '',
       menuHints: (spot.menuHints || []).join(', '),
@@ -1625,35 +1732,12 @@ export default function LunchPickPage() {
 
             {heroSpot ? (
               <>
-                <PickHero
-                  spot={heroSpot}
-                  todayVisit={todayVisit}
-                  busy={visitBusy}
-                  regular={regularLabel(heroSpot)}
-                  onChoose={handleVisit}
-                  onReroll={runPick}
-                  onExclude={handleExclude}
-                  onUndo={handleUndoToday}
-                  onEdit={canManageSpot(heroSpot) ? handleStartEdit : undefined}
-                />
-                {altSpots.length > 0 && (
-                  <>
-                    <h2 className="lunch-c__heading">{todayVisit ? '다른 후보' : '이것도 괜찮아요'}</h2>
-                    <div className="lunch-mini-grid">
-                      {altSpots.map((s) => (
-                        <AltMini
-                          key={s.id}
-                          spot={s}
-                          busy={visitBusy}
-                          regular={regularLabel(s)}
-                          onChoose={handleVisit}
-                          onExclude={handleExclude}
-                        />
-                      ))}
-                    </div>
-                  </>
-                )}
+                {todaySpot && renderHero(todaySpot)}
+                {PRICE_SECTIONS.map(renderSection)}
                 <p className="lunch-c__footnote">
+                  후보 {pick.poolSize}곳 · 조건·방문 제외 {Math.max(0, spots.length - pick.poolSize)}곳
+                  {meta?.updated && ` · 팀 목록 최종 확인 ${meta.updated}`}
+                  <br />
                   추천 식당은 실제 식당명과 찾는 데 도움이 되는 키워드가 섞여 있어요.
                 </p>
               </>
@@ -1756,6 +1840,7 @@ export default function LunchPickPage() {
                 spot={s}
                 variant="alt"
                 regular={regularLabel(s)}
+                visitText={visitText(s)}
                 onVisit={handleVisit}
                 onEdit={canManageSpot(s) ? handleStartEdit : undefined}
                 onRemove={canManageSpot(s) ? handleRemoveCustom : undefined}

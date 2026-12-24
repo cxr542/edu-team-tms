@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { LUNCH_HISTORY_KEY } from '../constants/lunchPick';
+import { normalizeHistory, recordVisit, undoVisit } from '../utils/lunchHistory';
 
-/** @returns {Record<string, string>} id -> ISO visitedAt */
+/** @returns {import('../utils/lunchHistory').LunchHistory} v1 문자열 값은 읽을 때 v2 로 바꾼다 */
 function readHistory() {
   try {
     const raw = localStorage.getItem(LUNCH_HISTORY_KEY);
     if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : {};
+    return normalizeHistory(JSON.parse(raw));
   } catch {
     return {};
   }
@@ -27,20 +27,18 @@ export function useLunchHistory() {
   const markVisited = useCallback((spotId) => {
     if (!spotId) return;
     setHistory((prev) => {
-      const next = { ...prev, [spotId]: new Date().toISOString() };
+      const next = recordVisit(prev, spotId);
       localStorage.setItem(LUNCH_HISTORY_KEY, JSON.stringify(next));
       return next;
     });
   }, []);
 
-  /** "여기 갈래요" 취소 — 이 식당의 브라우저 방문 표시를 지운다 */
+  /** "여기 갈래요" 취소 — 오늘 표시한 방문만 되돌린다 */
   const unmarkVisited = useCallback((spotId) => {
     if (!spotId) return;
     setHistory((prev) => {
-      if (!(spotId in prev)) return prev;
-      const next = { ...prev };
-      delete next[spotId];
-      localStorage.setItem(LUNCH_HISTORY_KEY, JSON.stringify(next));
+      const next = undoVisit(prev, spotId);
+      if (next !== prev) localStorage.setItem(LUNCH_HISTORY_KEY, JSON.stringify(next));
       return next;
     });
   }, []);
