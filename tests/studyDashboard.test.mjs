@@ -3,7 +3,7 @@ import { summarize } from '../src/utils/studyDashboard.js';
 
 const lectures = [{ id: 'x', title: '개요', pages: 4 }, { id: 'y', title: '심화', pages: 2 }];
 const progress = {
-  'x:A': { done: false, seen: [1], updatedAt: 100 },
+  'x:A': { done: false, seen: [1], read: [1], updatedAt: 100 },
   'y:A': { done: true, seen: [], updatedAt: 300 },
 };
 const post = (id, userCode, parentId = null, lectureId = 'x') => ({ id, userCode, parentId, lectureId, body: id, createdAt: 200 });

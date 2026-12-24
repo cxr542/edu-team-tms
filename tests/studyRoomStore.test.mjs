@@ -28,10 +28,88 @@ function setup() {
   return { backend, store, lecture };
 }
 
+const readAll = async (store, id) => {
+  const [row] = await store.listLectures();
+  return store.markRead(member, id, row.slidesId, Array.from({ length: row.pages }, (_, i) => i + 1));
+};
+
+describe('study completion records', () => {
+  async function withVideo(extra = {}) {
+    const base = setup();
+    const id = await base.lecture({ pages: 3, video: new Blob(['v']), ...extra });
+    const [row] = await base.store.listLectures();
+    return { ...base, id, slidesId: row.slidesId, videoId: row.videoId };
+  }
+  const progress = (store, id) => store.getProgress(id, member.userCode);
+  const save = (store, id, extra) => store.saveLecture(admin, { id, title: '개요', pages: 3, ...extra });
+
+  it('completes when enough pages are read and stays completed', async () => {
+    const { store, id, slidesId } = await withVideo();
+    expect((await store.markRead(member, id, slidesId, [1, 2])).done).toBe(false);
+    expect((await store.markRead(member, id, slidesId, [3, 0, 4])).read).toEqual([1, 2, 3]);
+    expect((await progress(store, id)).done).toBe(true);
+    expect((await store.markRead(member, id, slidesId, [1])).done).toBe(true);
+  });
+
+  it('completes by watched ranges merged over several calls', async () => {
+    const { store, id, slidesId, videoId } = await withVideo();
+    await store.markWatched(member, id, 'ko', videoId, 100, [[0, 50]], slidesId);
+    const row = await store.markWatched(member, id, 'ko', videoId, 100, [[40, 80], [90, 80], [200, 300], ['0', 100]], slidesId);
+    expect(row.watched.ko).toEqual({ duration: 100, ranges: [[0, 80]] });
+    expect(row.done).toBe(true);
+  });
+
+  it('keeps separate video records per language', async () => {
+    const { store, id, backend, slidesId } = await withVideo({ langs: { en: { slides: pdf(), pages: 3, video: new Blob(['e']) } } });
+    const en = (await backend.get('lectures', id)).langs.en.videoId;
+    const row = await store.markWatched(member, id, 'en', en, 50, [[0, 40]], slidesId);
+    expect(Object.keys(row.watched)).toEqual(['en']);
+    expect(row.done).toBe(true);
+  });
+
+  it('ignores records made against replaced files or an unknown length', async () => {
+    const { store, id, slidesId, videoId } = await withVideo();
+    await store.markRead(member, id, 'old-slides', [1, 2, 3]);
+    await store.markWatched(member, id, 'ko', 'old-video', 100, [[0, 100]], slidesId);
+    await store.markWatched(member, id, 'fr', videoId, 100, [[0, 100]], slidesId);
+    for (const bad of [0, NaN, Infinity, 90000]) await store.markWatched(member, id, 'ko', videoId, bad, [[0, 100]], slidesId);
+    expect((await progress(store, id))?.done ?? false).toBe(false);
+    expect((await progress(store, id))?.watched ?? {}).toEqual({});
+  });
+
+  it('does not let an open screen re-complete after the slides are replaced', async () => {
+    const { store, id, slidesId, videoId } = await withVideo();
+    await store.markWatched(member, id, 'ko', videoId, 100, [[0, 85]], slidesId);
+    await save(store, id, { slides: pdf() });
+    const reply = await store.markWatched(member, id, 'ko', videoId, 100, [[0, 85]], slidesId);
+    expect(reply.stale).toBe(true);
+    expect(await progress(store, id)).toMatchObject({ done: false, watched: {} });
+    expect((await progress(store, id)).stale).toBeUndefined();
+  });
+
+  it('tells the screen when its slides are no longer current', async () => {
+    const { store, id } = await withVideo();
+    expect((await store.markRead(member, id, 'old-slides', [1])).stale).toBe(true);
+  });
+
+  it('clears only watched when the video changes, and everything when the slides change', async () => {
+    const { store, id, slidesId, videoId } = await withVideo();
+    await store.markRead(member, id, slidesId, [1, 2, 3]);
+    await store.markWatched(member, id, 'ko', videoId, 100, [[0, 10]], slidesId);
+    await save(store, id, { video: new Blob(['v2']) });
+    expect(await progress(store, id)).toMatchObject({ done: true, watched: {}, read: [1, 2, 3] });
+    const [row] = await store.listLectures();
+    await store.markWatched(member, id, 'ko', row.videoId, 100, [[0, 10]], slidesId);
+    await save(store, id, { slides: pdf() });
+    expect(await progress(store, id)).toMatchObject({ done: false, watched: {}, read: [] });
+  });
+});
+
 describe('statusOf', () => {
-  it('shows done, seen count, or not started', () => {
+  it('shows done, read share, or not started', () => {
     expect(statusOf(undefined, 12)).toBe('시작 전');
-    expect(statusOf({ seen: [1, 2, 3], done: false }, 12)).toBe('3 / 12');
+    expect(statusOf({ seen: [1], done: false }, 12)).toBe('진행 중 0%');
+    expect(statusOf({ seen: [1], read: [1, 2, 3] }, 12)).toBe('진행 중 25%');
     expect(statusOf({ seen: [1], done: true }, 12)).toBe('완료');
   });
 });
@@ -41,7 +119,7 @@ describe('study store', () => {
     const { store, lecture } = setup();
     const id = await lecture();
     await store.markSeen(admin, id, 1);
-    await store.setDone(admin, id, true);
+    await store.markRead(admin, id, 'x', [1]);
     expect(await store.getProgress(id, 'admin')).toBeFalsy();
     await store.markSeen(member, id, 1);
     expect((await store.getProgress(id, 'B')).seen).toEqual([1]);
@@ -93,7 +171,7 @@ describe('study store', () => {
     const id = await lecture();
     await store.markSeen(member, id, 3);
     await store.markSeen(member, id, 12);
-    await store.setDone(member, id, true);
+    await readAll(store, id);
     await store.saveLecture(admin, { id, title: '개요', description: '', pages: 8, slides: pdf() });
     expect(await store.getProgress(id, 'B')).toMatchObject({ seen: [3], done: false });
   });
@@ -101,7 +179,7 @@ describe('study store', () => {
   it('keeps files and progress when only the title changes, and removes a video on null', async () => {
     const { store, lecture } = setup();
     const id = await lecture({ video: new Blob(['v']) });
-    await store.setDone(member, id, true);
+    await readAll(store, id);
     await store.saveLecture(admin, { id, title: '새 제목', description: '', pages: 12 });
     let [row] = await store.listLectures();
     expect(row.slidesId && row.videoId).toBeTruthy();

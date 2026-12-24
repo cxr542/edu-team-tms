@@ -385,9 +385,13 @@ const ACTIONS = {
     await requireLecture(client, role, a.lectureId);
     return store.markSeen(role, a.lectureId, a.page);
   },
-  async setDone({ store, client }, role, a) {
+  async markRead({ store, client }, role, a) {
     await requireLecture(client, role, a.lectureId);
-    return store.setDone(role, a.lectureId, a.done);
+    return store.markRead(role, a.lectureId, a.slidesId, a.pages);
+  },
+  async markWatched({ store, client }, role, a) {
+    await requireLecture(client, role, a.lectureId);
+    return store.markWatched(role, a.lectureId, a.lang, a.videoId, a.duration, a.ranges, a.slidesId);
   },
   async addPost({ store, client }, role, a) {
     await requireLecture(client, role, a.lectureId);

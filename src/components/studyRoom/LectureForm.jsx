@@ -89,7 +89,7 @@ export default function LectureForm({ role, lecture, onClose, onSaved }) {
         accept=".pdf,application/pdf"
         onFile={pickSlides}
         required={!lecture}
-        hint="「슬라이드」 탭에서 한 장씩 넘겨 보며, 본 쪽수가 진도로 기록됩니다. PowerPoint에서 PDF로 내보내 올려 주세요. 바꾸면 완료 표시가 해제됩니다."
+        hint="「슬라이드」 탭에서 한 장씩 넘겨 봅니다. 10초 이상 머문 쪽이 80% 이상이면 강의가 완료됩니다. PowerPoint에서 PDF로 내보내 올려 주세요. 바꾸면 완료가 해제되고 처음부터 다시 학습합니다."
       />
       <label>
         제목
@@ -100,7 +100,7 @@ export default function LectureForm({ role, lecture, onClose, onSaved }) {
         <textarea rows="2" value={description} onChange={(e) => setDescription(e.target.value)} />
       </label>
       <p className="study-hint" role="status">{suggested ? 'PDF 내용으로 빈 제목·설명을 추천했습니다. 확인하고 고쳐 주세요.' : ''}</p>
-      <FileDrop label="영상 MP4 (선택)" accept="video/mp4" onFile={pick('video')} hint="「영상」 탭이 생기고 그 화면에서 재생합니다. 영상 시청은 진도에 반영되지 않습니다." />
+      <FileDrop label="영상 MP4 (선택)" accept="video/mp4" onFile={pick('video')} hint="「영상」 탭이 생기고 그 화면에서 재생합니다. 영상의 80% 이상을 재생해도 강의가 완료됩니다." />
       {lecture?.videoId && (
         <label className="study-check">
           <input type="checkbox" checked={removeVideo} onChange={(e) => setRemoveVideo(e.target.checked)} />

@@ -5,7 +5,7 @@ import { AdminDashboard, MyDashboard } from '../src/components/studyRoom/Dashboa
 import { learnerCourses, summarize } from '../src/utils/studyDashboard.js';
 
 const lectures = [{ id: 'x', title: '개요', pages: 4 }, { id: 'y', title: '심화', pages: 2 }];
-const progress = { 'x:A': { done: false, seen: [1], updatedAt: 100 }, 'y:A': { done: true, seen: [], updatedAt: 300 } };
+const progress = { 'x:A': { done: false, seen: [1], read: [1], updatedAt: 100 }, 'y:A': { done: true, seen: [], updatedAt: 300 } };
 const courses = [
   { id: 'c1', name: '마친 과정', lectureIds: ['y'], dueDate: null },
   { id: 'c2', name: '밀린 과정', lectureIds: ['x'], dueDate: '2026-01-31' },

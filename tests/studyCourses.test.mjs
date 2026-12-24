@@ -41,7 +41,7 @@ describe('course rules', () => {
   it('averages the lectures that still exist', () => {
     const course = { lectureIds: ['l1', 'gone', 'l2'], dueDate: '' };
     const lectures = [{ id: 'l1', pages: 4 }, { id: 'l2', pages: 2 }];
-    const progress = { 'l1:A': { done: false, seen: [1] }, 'l2:A': { done: true, seen: [] } };
+    const progress = { 'l1:A': { done: false, seen: [1], read: [1] }, 'l2:A': { done: true, seen: [] } };
     expect(courseProgress(course, progress, 'A', lectures, '2027-01-01')).toEqual({ percent: 63, complete: false, overdue: false });
     expect(courseProgress({ lectureIds: ['gone'] }, {}, 'A', lectures, '2027-01-01')).toEqual({ percent: 0, complete: false, overdue: false });
   });

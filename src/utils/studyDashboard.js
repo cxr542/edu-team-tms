@@ -1,8 +1,8 @@
-/** 관리자 현황 탭의 계산. 진도는 완료면 100%, 아니면 본 쪽수의 비율이다. */
+/** 관리자 현황 탭의 계산. 진도는 완료면 100%, 아니면 읽은 쪽과 영상 시청 비율 중 큰 값이다. */
+import { coverage as ratio } from './studyCompletion.js';
 import { courseProgress, koreaDay } from './studyCourses.js';
 import { STUDY_ADMIN_CODE } from './studyRoomAccess.js';
 
-const ratio = (p, pages) => (p?.done ? 1 : Math.min(1, (p?.seen?.length || 0) / pages));
 const percentOf = (ratios) => (ratios.length ? Math.round((ratios.reduce((a, b) => a + b, 0) / ratios.length) * 100) : 0);
 
 /** 과정별 수강·완료 인원과 승인 대기 건수. 중지한 계정은 세지 않는다. */
