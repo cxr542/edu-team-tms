@@ -391,7 +391,7 @@ const ACTIONS = {
   },
   async markWatched({ store, client }, role, a) {
     await requireLecture(client, role, a.lectureId);
-    return store.markWatched(role, a.lectureId, a.lang, a.videoId, a.duration, a.ranges);
+    return store.markWatched(role, a.lectureId, a.lang, a.videoId, a.duration, a.ranges, a.slidesId);
   },
   async addPost({ store, client }, role, a) {
     await requireLecture(client, role, a.lectureId);

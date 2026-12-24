@@ -8,6 +8,7 @@ import { lectureFileIds, STUDY_LANGS } from './studyLangs.js';
 const DENIED = '권한이 없습니다.';
 const MAX_SECONDS = 86400;
 const MAX_RANGES = 500;
+const STALE = Symbol('stale'); // 화면이 보던 자료가 더는 현재 자료가 아니다
 
 /** 브라우저가 보낸 재생 구간 중 영상 길이 안의 올바른 것만 남긴다. */
 const cleanRanges = (ranges, duration) =>
@@ -162,6 +163,8 @@ export function createStudyStore(backend, { now = () => Date.now(), newId = () =
     const id = progressId(lectureId, role.userCode);
     const current = (await backend.get('progress', id)) || { id, lectureId, userCode: role.userCode, seen: [], done: false };
     const next = change(current, lecture);
+    // 저장하지 않고, 화면이 자료를 다시 읽도록 알려 준다.
+    if (next === STALE) return { ...current, stale: true };
     if (!next) return current;
     // 현황 탭의 「최근 학습」에 쓴다.
     const saved = { ...next, updatedAt: now() };
@@ -182,17 +185,19 @@ export function createStudyStore(backend, { now = () => Date.now(), newId = () =
   // slidesId·videoId 는 화면이 보고 있던 자료다. 그사이 바뀌었으면 새 자료의 학습으로 치지 않는다.
   const markRead = (role, lectureId, slidesId, pages) =>
     updateProgress(role, lectureId, (p, lecture) => {
-      if (slidesId !== lecture.slidesId || !Array.isArray(pages)) return null;
+      if (slidesId !== lecture.slidesId) return STALE;
+      if (!Array.isArray(pages)) return null;
       const valid = pages.filter((n) => Number.isInteger(n) && n >= 1 && n <= lecture.pages);
       if (valid.length === 0) return null;
       const read = [...new Set([...(p.read || []), ...valid])].sort((a, b) => a - b);
       return judge({ ...p, read }, lecture.pages);
     });
 
-  const markWatched = (role, lectureId, lang, videoId, duration, ranges) =>
+  // 슬라이드를 바꿔도 영상 ID는 그대로라, 영상 기록도 슬라이드 ID를 확인해야 옛 화면이 다시 완료시키지 못한다.
+  const markWatched = (role, lectureId, lang, videoId, duration, ranges, slidesId) =>
     updateProgress(role, lectureId, (p, lecture) => {
       const current = lang === 'ko' ? lecture.videoId : lecture.langs?.[lang]?.videoId;
-      if (!current || videoId !== current) return null;
+      if (slidesId !== lecture.slidesId || !current || videoId !== current) return STALE;
       if (!(Number.isFinite(duration) && duration > 0 && duration <= MAX_SECONDS)) return null;
       const added = cleanRanges(ranges, duration);
       if (added.length === 0) return null;

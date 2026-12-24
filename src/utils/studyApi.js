@@ -107,7 +107,7 @@ export function createStudyApi(fetchFn) {
     deleteLecture: write('deleteLecture', (id) => ({ id })),
     markSeen: write('markSeen', (lectureId, page) => ({ lectureId, page })),
     markRead: write('markRead', (lectureId, slidesId, pages) => ({ lectureId, slidesId, pages })),
-    markWatched: write('markWatched', (lectureId, lang, videoId, duration, ranges) => ({ lectureId, lang, videoId, duration, ranges })),
+    markWatched: write('markWatched', (lectureId, lang, videoId, duration, ranges, slidesId) => ({ lectureId, lang, videoId, duration, ranges, slidesId })),
     addPost: write('addPost', (lectureId, body, parentId = null) => ({ lectureId, body, parentId })),
     editPost: write('editPost', (id, body) => ({ id, body })),
     deletePost: write('deletePost', (id) => ({ id })),

@@ -30,3 +30,29 @@ export function createWatchTracker() {
     ranges: () => ranges.map((r) => [...r]),
   };
 }
+
+/** 실패한 저장을 기억해 두었다가 다시 보낸다. work 는 부를 때마다 그때까지의 전부를 보내야 한다. */
+export function createSaver() {
+  const failed = new Map();
+  const save = async (key, work) => {
+    try {
+      const row = await work();
+      failed.delete(key);
+      return row;
+    } catch (err) {
+      failed.set(key, work);
+      throw err;
+    }
+  };
+  return {
+    save,
+    async retry() {
+      const results = await Promise.allSettled([...failed].map(([key, work]) => save(key, work)));
+      return results.filter((r) => r.status === 'fulfilled').map((r) => r.value);
+    },
+    pending: () => failed.size,
+  };
+}
+
+/** 영상 탭을 골랐어도 그 언어에 영상이 없으면 슬라이드가 보인다. */
+export const showsVideo = (tab, videoId) => tab === 'video' && Boolean(videoId);

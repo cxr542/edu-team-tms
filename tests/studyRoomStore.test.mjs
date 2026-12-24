@@ -52,39 +52,54 @@ describe('study completion records', () => {
   });
 
   it('completes by watched ranges merged over several calls', async () => {
-    const { store, id, videoId } = await withVideo();
-    await store.markWatched(member, id, 'ko', videoId, 100, [[0, 50]]);
-    const row = await store.markWatched(member, id, 'ko', videoId, 100, [[40, 80], [90, 80], [200, 300], ['0', 100]]);
+    const { store, id, slidesId, videoId } = await withVideo();
+    await store.markWatched(member, id, 'ko', videoId, 100, [[0, 50]], slidesId);
+    const row = await store.markWatched(member, id, 'ko', videoId, 100, [[40, 80], [90, 80], [200, 300], ['0', 100]], slidesId);
     expect(row.watched.ko).toEqual({ duration: 100, ranges: [[0, 80]] });
     expect(row.done).toBe(true);
   });
 
   it('keeps separate video records per language', async () => {
-    const { store, id, backend } = await withVideo({ langs: { en: { slides: pdf(), pages: 3, video: new Blob(['e']) } } });
+    const { store, id, backend, slidesId } = await withVideo({ langs: { en: { slides: pdf(), pages: 3, video: new Blob(['e']) } } });
     const en = (await backend.get('lectures', id)).langs.en.videoId;
-    const row = await store.markWatched(member, id, 'en', en, 50, [[0, 40]]);
+    const row = await store.markWatched(member, id, 'en', en, 50, [[0, 40]], slidesId);
     expect(Object.keys(row.watched)).toEqual(['en']);
     expect(row.done).toBe(true);
   });
 
   it('ignores records made against replaced files or an unknown length', async () => {
-    const { store, id, videoId } = await withVideo();
+    const { store, id, slidesId, videoId } = await withVideo();
     await store.markRead(member, id, 'old-slides', [1, 2, 3]);
-    await store.markWatched(member, id, 'ko', 'old-video', 100, [[0, 100]]);
-    await store.markWatched(member, id, 'fr', videoId, 100, [[0, 100]]);
-    for (const bad of [0, NaN, Infinity, 90000]) await store.markWatched(member, id, 'ko', videoId, bad, [[0, 100]]);
+    await store.markWatched(member, id, 'ko', 'old-video', 100, [[0, 100]], slidesId);
+    await store.markWatched(member, id, 'fr', videoId, 100, [[0, 100]], slidesId);
+    for (const bad of [0, NaN, Infinity, 90000]) await store.markWatched(member, id, 'ko', videoId, bad, [[0, 100]], slidesId);
     expect((await progress(store, id))?.done ?? false).toBe(false);
     expect((await progress(store, id))?.watched ?? {}).toEqual({});
+  });
+
+  it('does not let an open screen re-complete after the slides are replaced', async () => {
+    const { store, id, slidesId, videoId } = await withVideo();
+    await store.markWatched(member, id, 'ko', videoId, 100, [[0, 85]], slidesId);
+    await save(store, id, { slides: pdf() });
+    const reply = await store.markWatched(member, id, 'ko', videoId, 100, [[0, 85]], slidesId);
+    expect(reply.stale).toBe(true);
+    expect(await progress(store, id)).toMatchObject({ done: false, watched: {} });
+    expect((await progress(store, id)).stale).toBeUndefined();
+  });
+
+  it('tells the screen when its slides are no longer current', async () => {
+    const { store, id } = await withVideo();
+    expect((await store.markRead(member, id, 'old-slides', [1])).stale).toBe(true);
   });
 
   it('clears only watched when the video changes, and everything when the slides change', async () => {
     const { store, id, slidesId, videoId } = await withVideo();
     await store.markRead(member, id, slidesId, [1, 2, 3]);
-    await store.markWatched(member, id, 'ko', videoId, 100, [[0, 10]]);
+    await store.markWatched(member, id, 'ko', videoId, 100, [[0, 10]], slidesId);
     await save(store, id, { video: new Blob(['v2']) });
     expect(await progress(store, id)).toMatchObject({ done: true, watched: {}, read: [1, 2, 3] });
     const [row] = await store.listLectures();
-    await store.markWatched(member, id, 'ko', row.videoId, 100, [[0, 10]]);
+    await store.markWatched(member, id, 'ko', row.videoId, 100, [[0, 10]], slidesId);
     await save(store, id, { slides: pdf() });
     expect(await progress(store, id)).toMatchObject({ done: false, watched: {}, read: [] });
   });
