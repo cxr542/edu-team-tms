@@ -25,6 +25,7 @@ import {
   rejectRequest, removeEnrollment, removeLectureFromCourses, requestCourse, saveCourse,
 } from './studyCourses.js';
 import { deleteSurveys, listSurveys, saveSurvey, surveyResults } from './studySurveys.js';
+import { deleteCertificates, issueCertificate, listCertificates, sheetOf } from './studyCertificates.js';
 import { clearLearnerCookie, createLearnerCookie, isLearnerLoginConfigured, isValidLearnerSession, readLearnerCookie } from './studySession.js';
 
 const MAX_BYTES = 50 * 1024 * 1024;
@@ -225,6 +226,33 @@ async function surveysFor(client, role) {
   return { mySurveys: Object.fromEntries(mine.map((r) => [r.courseId, { scores: r.scores, comment: r.comment }])) };
 }
 
+/** 수료증 테이블을 만들기 전에도 화면은 열려야 해서, 읽지 못하면 발급한 것이 없는 것으로 본다. */
+async function certificatesFor(client, role) {
+  const rows = await listCertificates(client).catch((err) => {
+    console.error('[study-room] certificates unavailable:', err.message);
+    return [];
+  });
+  if (role.isAdmin) return { certificateNos: Object.fromEntries(rows.map((r) => [r.id, r.no])) };
+  return { myCertificates: Object.fromEntries(rows.filter((r) => r.userCode === role.userCode).map((r) => [r.courseId, sheetOf(r)])) };
+}
+
+/** 내가 수강 중인 과정. 아니면 거부한다. */
+async function requireMyCourse(client, role, courseId) {
+  const { courses, enrollments } = await coursesFor(client, role);
+  const course = courses.find((c) => c.id === courseId);
+  if (!course || !enrollments.some((e) => e.courseId === course.id && e.userCode === role.userCode && e.status === 'approved')) {
+    throw new Refused(403, DENIED);
+  }
+  return course;
+}
+
+/** 서버의 진도로 과정 완료를 확인한다. */
+async function isCourseComplete({ store, backend }, role, course) {
+  const [lectures, rows] = await Promise.all([store.listLectures(), backend.getAll('progress')]);
+  const progress = Object.fromEntries(rows.map((p) => [p.id, p]));
+  return courseProgress(course, progress, role.userCode, lectures, koreaDay(Date.now())).complete;
+}
+
 /** 목록에는 퀴즈가 있는지만 싣는다. 문제와 정답은 담지 않는다. */
 async function withQuizFlag(backend, lectures) {
   const ids = new Set((await backend.getAll('quizzes')).map((q) => q.id));
@@ -287,6 +315,7 @@ const ACTIONS = {
       progress,
       me: { userCode: role.userCode, name: role.name },
       ...(await surveysFor(client, role)),
+      ...(await certificatesFor(client, role)),
       names: namesOf(accounts),
       learners,
     };
@@ -336,6 +365,7 @@ const ACTIONS = {
     await deleteCourse(client, a.id);
     // 조사 테이블을 만들기 전에도 과정 삭제는 끝나야 한다.
     await deleteSurveys(client, a.id).catch((err) => console.error('[study-room] survey cleanup failed:', err.message));
+    await deleteCertificates(client, a.id).catch((err) => console.error('[study-room] certificate cleanup failed:', err.message));
   },
   async assignCourse({ client }, role, a) {
     requireAdmin(role);
@@ -365,17 +395,18 @@ const ACTIONS = {
   // 누구의 응답인지는 본문이 아니라 로그인으로 정한다. 완료 여부는 서버의 진도로 확인한다.
   async submitSurvey({ store, backend, client }, role, a) {
     if (role.isAdmin) throw new Refused(403, DENIED);
-    const { courses, enrollments } = await coursesFor(client, role);
-    const course = courses.find((c) => c.id === a.courseId);
-    if (!course || !enrollments.some((e) => e.courseId === course.id && e.userCode === role.userCode && e.status === 'approved')) {
-      throw new Refused(403, DENIED);
-    }
-    const [lectures, rows] = await Promise.all([store.listLectures(), backend.getAll('progress')]);
-    const progress = Object.fromEntries(rows.map((p) => [p.id, p]));
-    if (!courseProgress(course, progress, role.userCode, lectures, koreaDay(Date.now())).complete) {
-      throw new Error('과정을 완료한 뒤에 낼 수 있습니다.');
-    }
+    const course = await requireMyCourse(client, role, a.courseId);
+    if (!(await isCourseComplete({ store, backend }, role, course))) throw new Error('과정을 완료한 뒤에 낼 수 있습니다.');
     await saveSurvey(client, { courseId: course.id, userCode: role.userCode, scores: a.scores, comment: a.comment });
+  },
+  // 처음 부를 때 발급한다. 이미 발급한 것은 지금의 진도·수강 상태와 상관없이 그대로 준다.
+  async certificate({ store, backend, client }, role, a) {
+    if (role.isAdmin) throw new Refused(403, DENIED);
+    const issued = (await listCertificates(client)).find((r) => r.id === `${a.courseId}:${role.userCode}`);
+    if (issued) return sheetOf(issued);
+    const course = await requireMyCourse(client, role, a.courseId);
+    if (!(await isCourseComplete({ store, backend }, role, course))) throw new Error('과정을 완료한 뒤에 발급할 수 있습니다.');
+    return sheetOf(await issueCertificate(client, { courseId: course.id, userCode: role.userCode, name: role.name, course: course.name }));
   },
   async posts({ store, client }, role, a) {
     await requireLecture(client, role, a.lectureId);

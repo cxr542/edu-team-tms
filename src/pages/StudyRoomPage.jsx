@@ -13,7 +13,7 @@ import UserPanel from '../components/studyRoom/UserPanel.jsx';
 import ViewAsBar from '../components/studyRoom/ViewAsBar.jsx';
 
 function StudyRoom({ role: { isAdmin, userCode: routeCode, as }, onViewAs, onExitView }) {
-  const { loading, error, needsLogin, lectures, lab, progress, me, names, learners, access, courses, openCourses, enrollments, mySurveys, surveyResults, reload, logout } = useStudyRoom();
+  const { loading, error, needsLogin, lectures, lab, progress, me, names, learners, access, courses, openCourses, enrollments, mySurveys, surveyResults, myCertificates, certificateNos, reload, logout } = useStudyRoom();
   // 수강생의 학습 기록은 주소가 아니라 로그인한 계정에 쌓인다.
   const userCode = isAdmin ? routeCode : me?.userCode;
   const role = useMemo(() => ({ isAdmin, userCode, as }), [isAdmin, userCode, as]);
@@ -51,6 +51,12 @@ function StudyRoom({ role: { isAdmin, userCode: routeCode, as }, onViewAs, onExi
     } finally {
       await reload();
     }
+  };
+
+  const issueCertificate = async (courseId) => {
+    const certificate = await studyStore.issueCertificate(courseId);
+    await reload();
+    return certificate;
   };
 
   // 다음에 로그인한 사람이 앞사람이 보던 화면에 들어가지 않게 한다.
@@ -93,7 +99,7 @@ function StudyRoom({ role: { isAdmin, userCode: routeCode, as }, onViewAs, onExi
       {view.name === 'lab' ? (
         <LabPanel role={role} items={lab} onChanged={reload} />
       ) : view.name === 'courses' && role.isAdmin ? (
-        <CoursePanel courses={courses} enrollments={enrollments} lectures={lectures} learners={learners} names={names} progress={progress} surveyResults={surveyResults} onChanged={reload} />
+        <CoursePanel courses={courses} enrollments={enrollments} lectures={lectures} learners={learners} names={names} progress={progress} surveyResults={surveyResults} certificateNos={certificateNos} onChanged={reload} />
       ) : view.name === 'users' && role.isAdmin ? (
         <UserPanel onChanged={reload} onViewAs={onViewAs} />
       ) : view.name === 'dashboard' ? (
@@ -139,6 +145,8 @@ function StudyRoom({ role: { isAdmin, userCode: routeCode, as }, onViewAs, onExi
           onCancel={changeRequest('cancelRequest')}
           surveys={mySurveys}
           onSurvey={submitSurvey}
+          certificates={myCertificates}
+          onCertificate={issueCertificate}
         />
       )}
     </>

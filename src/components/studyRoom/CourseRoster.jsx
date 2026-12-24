@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { courseProgress, koreaDay } from '../../utils/studyCourses.js';
 
 /** 과정 하나의 신청 대기와 수강생. 중지한 계정은 보이지 않는다. onAct(종류, userCode) */
-export default function CourseRoster({ course, enrollments, learners, names, progress, lectures, busy, onAct }) {
+export default function CourseRoster({ course, enrollments, learners, names, progress, lectures, certificates = {}, busy, onAct }) {
   const [pick, setPick] = useState('');
   const active = new Set(learners.map((l) => l.code));
   const rows = enrollments.filter((e) => e.courseId === course.id && active.has(e.userCode));
@@ -38,7 +38,7 @@ export default function CourseRoster({ course, enrollments, learners, names, pro
             const state = courseProgress(course, progress, e.userCode, lectures, today);
             return (
               <li key={e.userCode}>
-                <span>{nameOf(e.userCode)} · {state.complete ? '완료' : `${state.percent}%`}{state.overdue ? ' · 기한 지남' : ''}</span>
+                <span>{nameOf(e.userCode)} · {state.complete ? '완료' : `${state.percent}%`}{state.overdue ? ' · 기한 지남' : ''}{certificates[`${course.id}:${e.userCode}`] ? ` · 수료증 ${certificates[`${course.id}:${e.userCode}`]}` : ''}</span>
                 {button('remove', e.userCode, '제외')}
               </li>
             );

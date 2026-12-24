@@ -84,3 +84,17 @@ ul.study-card { list-style: none; margin: 0; }
 .study-survey { border-top: 1px solid var(--border-color); margin-top: 0.9rem; padding-top: 0.9rem; }
 .study-survey h4 { margin: 0; }
 .study-scale { display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; }
+.study-cert-layer { position: fixed; inset: 0; z-index: 1000; overflow: auto; background: var(--bg-primary); padding: 1rem; }
+.study-cert-tools { max-width: 640px; margin: 0 auto 1rem; }
+/* 종이는 화면 테마와 상관없이 흰 바탕에 검은 글자다. */
+.study-cert { max-width: 640px; margin: 0 auto; background: #fff; color: #000; border: 3px double #000080; padding: 3rem 2rem; text-align: center; word-break: keep-all; }
+.study-cert h2 { color: #000080; font-size: 2rem; margin: 0 0 2.5rem; }
+.study-cert dl { display: grid; grid-template-columns: auto 1fr; gap: 0.8rem 1.5rem; max-width: 24rem; margin: 0 auto 2.5rem; text-align: left; }
+.study-cert dt { font-weight: 600; }
+.study-cert dd { margin: 0; overflow-wrap: anywhere; }
+@media print {
+  body:has(.study-cert-layer) > *:not(.study-cert-layer) { display: none !important; }
+  .study-cert-layer { position: static; overflow: visible; background: #fff; padding: 10mm; }
+  .study-cert-tools { display: none; }
+  .study-cert { box-sizing: border-box; max-width: none; min-height: 230mm; display: flex; flex-direction: column; justify-content: center; break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
