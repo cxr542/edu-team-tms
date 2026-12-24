@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { CheckCircle2 } from 'lucide-react';
 import { studyStore } from '../../hooks/useStudyRoom.js';
 import { COMPLETE_RATIO, neededPages, READ_SECONDS, watchedRatio } from '../../utils/studyCompletion.js';
 import { STUDY_LANGS } from '../../utils/studyLangs.js';
@@ -198,19 +199,23 @@ export default function LectureDetail({ role, lecture, progress, names, onBack, 
       <div className="study-bar">
         <div>
           <button type="button" className="study-link" onClick={onBack}>{role.isAdmin ? '강의 목록' : '과정 목록'}</button>
-          <h2>{lecture.title}</h2>
+          <div className="study-title">
+            <h2>{lecture.title}</h2>
+            {!role.isAdmin && (
+              <span className={`study-status${mine?.done ? ' study-status--done' : ''}`}>
+                {mine?.done && <CheckCircle2 aria-hidden="true" size={18} />}
+                {mine?.done ? '완료' : '학습 중'}
+              </span>
+            )}
+          </div>
           <p className="study-hint">{lecture.description}</p>
         </div>
-        <div className="study-actions">
-          {role.isAdmin ? (
-            <>
+        {role.isAdmin && (
+          <div className="study-actions">
               <button type="button" className="study-btn study-btn--ghost" onClick={onEdit}>수정</button>
               <button type="button" className="study-btn study-btn--ghost" onClick={() => setConfirming(true)}>삭제</button>
-            </>
-          ) : (
-            <span className="study-hint">{mine?.done ? '완료' : '학습 중'}</span>
-          )}
-        </div>
+          </div>
+        )}
       </div>
       <p role="status">{notice}</p>
       {(error || saveError) && <p className="study-error" role="alert">{error || saveError}</p>}
