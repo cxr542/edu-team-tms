@@ -23,6 +23,13 @@ export function courseRows({ courses, enrollments, lectures, progress, learners 
   };
 }
 
+/** 수강생 한 명의 승인된 과정과 진도·완료. */
+export function learnerCourses({ courses = [], enrollments = [], lectures, progress }, userCode, today) {
+  return courses
+    .filter((c) => enrollments.some((e) => e.courseId === c.id && e.userCode === userCode && e.status === 'approved'))
+    .map((c) => ({ id: c.id, name: c.name, dueDate: c.dueDate || null, ...courseProgress(c, progress, userCode, lectures, today) }));
+}
+
 /** access(수강생별 볼 수 있는 강의)를 주면 그 범위로만 센다. 셀 것이 없으면 percent 는 null 이다. */
 export function summarize({ learners, lectures, progress, posts, access }) {
   const visibleTo = (code) => (access ? lectures.filter((l) => (access[code] || []).includes(l.id)) : lectures);
