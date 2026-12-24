@@ -7,6 +7,11 @@
 
 ## 2026-12-24
 
+### [신규] feat(study-room): 로그인 없는 가상 수강생과 「이 수강생으로 보기」
+
+- feat(study-room): 로그인 없는 가상 수강생과 「이 수강생으로 보기」
+- PR #376: https://github.com/cxr542/edu-team-tms/pull/376
+
 ### [신규] feat(study-room): 강의별 퀴즈, 통과해야 완료
 
 - feat(study-room): 강의별 퀴즈, 통과해야 완료
