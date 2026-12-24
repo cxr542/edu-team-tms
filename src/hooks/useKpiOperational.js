@@ -383,6 +383,8 @@ export function useKpiOperational({ readOnly = false } = {}) {
       return updateMonthly01(year, monthIndex, memberCode, {
         status: KPI_STATUS.SUBMITTED,
         submittedAt: new Date().toISOString(),
+        approvedAt: null,
+        approver: '',
         rejectReason: '',
       });
     },
@@ -462,6 +464,8 @@ export function useKpiOperational({ readOnly = false } = {}) {
       return setKpi2RowStatus(memberCode, dayKey, taskId, {
         status: KPI_STATUS.SUBMITTED,
         submittedAt: new Date().toISOString(),
+        approvedAt: null,
+        approver: '',
         rejectReason: '',
       });
     },

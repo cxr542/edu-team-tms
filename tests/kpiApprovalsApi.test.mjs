@@ -442,4 +442,25 @@ describe('KPI approvals API', () => {
       expect(index).toBeLessThan(rewrites.length - 1);
     });
   });
+
+  it('does not overwrite a row approved while the member was submitting', async () => {
+    const db = makeFakeSupabase({ kpi_monthly_approvals: [monthlyRow()] });
+    const racing = {
+      ...db,
+      from: (name) => {
+        const q = db.from(name);
+        const update = q.update;
+        q.update = (payload) => {
+          db.tables[name][0].status = 'approved';
+          return update(payload);
+        };
+        return q;
+      },
+    };
+
+    const res = await call(racing, { method: 'POST', headers: member('wschoi'), body: { ...monthlyKey, record: submitRecord() } });
+
+    expect(res.statusCode).toBe(409);
+    expect(db.tables.kpi_monthly_approvals[0].status).toBe('approved');
+  });
 });

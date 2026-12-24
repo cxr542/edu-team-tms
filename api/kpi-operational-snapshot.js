@@ -201,7 +201,7 @@ export default async function handler(req, res) {
         memberCode,
         yearMonth,
         competencyMonth,
-        { updatedAt }
+        { updatedAt, keepManager: !(isAdminRouteReferer(req) && hasValidAdminSession(req)) }
       );
       const pathname = await writeLiveBlob(next);
       return json(res, 200, {

@@ -207,11 +207,18 @@ async function submitRecord(req, res, client) {
     updated_at: now,
   };
 
-  const { data, error } = current
-    ? await applyFilters(client.from(table).update(columns), target.keys).select()
-    : await client.from(table).insert({ ...target.keys, ...columns }).select();
+  let write;
+  if (current) {
+    write = applyFilters(client.from(table).update(columns), target.keys);
+    // 읽은 뒤 저장하기 전에 승인될 수 있어, 저장 조건에도 넣는다.
+    if (!admin) write = write.neq('status', 'approved');
+  } else {
+    write = client.from(table).insert({ ...target.keys, ...columns });
+  }
+  const { data, error } = await write.select();
   if (error) return saveFailed(res, error);
   const saved = data?.[0];
+  if (!saved && current && !admin) return fail(res, 409, 'conflict', '이미 승인된 항목은 변경할 수 없습니다.');
   if (!saved) return fail(res, 404, 'not-found', '항목을 찾을 수 없습니다.');
   return json(res, 200, { ok: true, status: 'ok', data: toResponse(target, saved) });
 }

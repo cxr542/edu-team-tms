@@ -1,3 +1,4 @@
+import { findKpiMember } from '../src/constants/kpiMembers.js';
 import { createClient } from '@supabase/supabase-js';
 import { sortAnnouncements, ANNOUNCEMENT_COMMENT_MAX_LENGTH, ANNOUNCEMENT_REACTION_EMOJIS } from '../src/constants/announcements.js';
 import { hasValidAdminSession } from '../server/api-utils/adminSession.js';
@@ -340,7 +341,10 @@ async function handleComments(req, res, client) {
       });
     }
 
-    const author = String(body.author || '').trim() || resolved.memberCode;
+    // 구성원 댓글의 이름은 요청 본문이 아니라 구성원 코드에서 정한다.
+    const author = resolved.isAdmin
+      ? String(body.author || '').trim() || resolved.memberCode
+      : findKpiMember(resolved.memberCode)?.displayName || resolved.memberCode;
 
     try {
       const { data, error } = await client

@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx';
 import { getTaskSlotLabel, sortTasksBySlot } from '../constants/journalTaskSlot';
-import { dateKey, getTaskLoggedHours, getTaskMmAxis, pad, sumDayMm } from './journalMm';
+import { dateKey, getTaskLoggedHours, getTaskMmAxis, pad, sumDayMm, isTaskMmLogged } from './journalMm';
 import { resolveJournalDay } from './journalHoliday2026';
 import { findImproveProject } from '../constants/improveProjects';
 import { getKpi2BaselineHours, hasKpi2EffectEnabled } from './computeTeamKpi';
@@ -111,7 +111,7 @@ export function downloadJournalExcel({ days, year, month, categories, memberLabe
   XLSX.utils.book_append_sheet(
     wb,
     sheetOf(TASK_HEADERS, taskRows, TASK_COL_WIDTHS, [
-      '합계', '', '', '', '', '', '', sum(taskRows, 7), sum(taskRows, 8), '', '', '', '', '',
+      '합계', '', '', '', '', '', '', taskSheetTotals(taskRows).plan, taskSheetTotals(taskRows).actual, '', '', '', '', '',
     ]),
     '업무일지'
   );
@@ -176,7 +176,7 @@ export function downloadTeamJournalExcel({ members, year, month, improveProjects
     XLSX.utils.book_append_sheet(
       wb,
       sheetOf(TASK_HEADERS, m.taskRows, TASK_COL_WIDTHS, [
-        '합계', '', '', '', '', '', '', sum(m.taskRows, 7), sum(m.taskRows, 8), '', '', '', '', '',
+        '합계', '', '', '', '', '', '', taskSheetTotals(m.taskRows).plan, taskSheetTotals(m.taskRows).actual, '', '', '', '', '',
       ]),
       uniqueSheetName(m.label, used)
     );
@@ -187,4 +187,10 @@ export function downloadTeamJournalExcel({ members, year, month, improveProjects
     fileName,
     members: built.map((m) => ({ label: m.label, taskCount: m.taskRows.length })),
   };
+}
+
+/** 업무 시트 합계. 실작업은 일별 요약·화면과 같이 완료한 업무만 더한다. */
+export function taskSheetTotals(taskRows) {
+  const sum = (rows, idx) => rows.reduce((s, r) => s + (Number(r[idx]) || 0), 0);
+  return { plan: sum(taskRows, 7), actual: sum(taskRows.filter((r) => isTaskMmLogged({ title: r[5], done: r[9] === 'O' })), 8) };
 }

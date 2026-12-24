@@ -352,7 +352,7 @@ export function isCompetencyMonthRecordSaveable(raw, memberCode) {
 /**
  * CompetencyPage self 저장용 — blob manager는 유지하고 self만 merge
  */
-export function mergeCompetencySelfPush(existingRaw, incomingRaw, memberCode) {
+export function mergeCompetencySelfPush(existingRaw, incomingRaw, memberCode, { keepManager = false } = {}) {
   const existing = existingRaw ? normalizeCompetencyMonthRecord(existingRaw, memberCode) : null;
   const incoming = normalizeCompetencyMonthRecord(incomingRaw, memberCode);
 
@@ -362,7 +362,10 @@ export function mergeCompetencySelfPush(existingRaw, incomingRaw, memberCode) {
 
   const existingManagerAt = existing?.managerUpdatedAt ?? existing?.updatedAt ?? null;
   const incomingManagerAt = incoming.managerUpdatedAt ?? incoming.updatedAt ?? null;
-  const managerWins = !existing || isNewer(incomingManagerAt, existingManagerAt) ? incoming : existing;
+  // 팀장 평가는 관리자 세션이 있을 때만 바꾼다. 구성원 저장은 공유본의 값을 그대로 둔다.
+  const managerWins = keepManager
+    ? existing ?? normalizeCompetencyMonthRecord({}, memberCode)
+    : !existing || isNewer(incomingManagerAt, existingManagerAt) ? incoming : existing;
 
   const combined = {
     roleId: incoming.roleId ?? existing?.roleId,
@@ -382,7 +385,7 @@ export function mergeMemberIntoCompetencyCloudSnapshot(
   memberCode,
   yearMonth,
   competencyMonth,
-  { updatedAt = nowIso() } = {}
+  { updatedAt = nowIso(), keepManager = false } = {}
 ) {
   if (!isValidCompetencyMemberCode(memberCode)) {
     throw new Error('memberCode는 A/B/C 중 하나여야 합니다.');
@@ -396,7 +399,8 @@ export function mergeMemberIntoCompetencyCloudSnapshot(
   const merged = mergeCompetencySelfPush(
     existing,
     { ...competencyMonth, updatedAt },
-    memberCode
+    memberCode,
+    { keepManager }
   );
 
   if (!existing && !isCompetencyMonthRecordSaveable(merged, memberCode)) {

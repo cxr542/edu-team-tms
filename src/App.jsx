@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { mergeImportedTransactions } from './utils/ledgerImport';
 import { 
   FileSpreadsheet, 
   Upload, 
@@ -727,15 +728,7 @@ export default function App() {
       
       if (parsed && parsed.length > 0) {
         // 기존 전체 장부 데이터와 합치거나 덮어쓰기 선택 가능 (여기서는 간편하게 병합 처리)
-        // 엑셀 행 ID 중복 배제 및 날짜순 정렬 후 잔고 자동 산출
-        const merged = [...transactions, ...parsed].reduce((acc, current) => {
-          const x = acc.find(item => item.date === current.date && item.description === current.description && item.amount === current.amount);
-          if (!x) {
-            return acc.concat([current]);
-          } else {
-            return acc;
-          }
-        }, []);
+        const merged = mergeImportedTransactions(transactions, parsed);
         
         updateTransactionsList(merged);
         showAlert(`성공적으로 엑셀 장부를 동기화했습니다! (${parsed.length}건 로드)`, 'success');

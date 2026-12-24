@@ -63,6 +63,13 @@ export function sanitizeGuideHtml(html) {
     if (!hit) break;
   }
 
+  // `<svg/onload=...>` 처럼 빗금으로 이어 붙인 처리기. 태그의 속성을 하나씩 읽어 따옴표 안의 글자는 건드리지 않는다.
+  out = out.replace(/<[a-zA-Z][^\s/>"'<]*(?=[\s/>"'])(?:"[^"]*"|'[^']*'|[^'"<>])*>/g, (tag) => {
+    const name = tag.match(/^<[^\s/>]+/)[0];
+    const attr = /([\s/]+|(?<=["']))([^\s/>"'=]+)(\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?/g;
+    return name + tag.slice(name.length).replace(attr, (all, _sep, key) => (/^on[a-z]+$/i.test(key) ? (report.handlers++, '') : all));
+  });
+
   out = out.replace(
     /(\b(?:href|src|xlink:href|action|formaction)\s*=\s*["']?)\s*javascript:[^"'\s>]*/gi,
     (_m, head) => (report.jsLinks++, `${head}#`)
